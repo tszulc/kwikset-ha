@@ -56,6 +56,7 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.const import PERCENTAGE
+from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity import EntityCategory
@@ -292,7 +293,7 @@ async def async_setup_entry(
     known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices() -> None:
+    def _async_add_new_devices(_event: Event | None = None) -> None:
         """Add sensor entities for newly discovered devices.
 
         Gold tier: dynamic_devices
@@ -334,9 +335,7 @@ async def async_setup_entry(
     # Listen for new device discovery events
     # Gold tier: dynamic_devices - runtime discovery support
     entry.async_on_unload(
-        hass.bus.async_listen(
-            f"{DOMAIN}_new_device", lambda _: _async_add_new_devices()
-        )
+        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
     )
 
 

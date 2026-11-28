@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from homeassistant.components.event import EventEntity
+from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity import EntityCategory
@@ -71,7 +72,7 @@ async def async_setup_entry(
     known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices() -> None:
+    def _async_add_new_devices(_event: Event | None = None) -> None:
         """Add event entities for newly discovered devices."""
         if new_ids := set(devices.keys()) - known_ids:
             async_add_entities(KwiksetLockEvent(devices[d]) for d in new_ids)
@@ -82,9 +83,7 @@ async def async_setup_entry(
 
     # Gold tier: dynamic_devices — listen for runtime discoveries
     entry.async_on_unload(
-        hass.bus.async_listen(
-            f"{DOMAIN}_new_device", lambda _: _async_add_new_devices()
-        )
+        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
     )
 
 

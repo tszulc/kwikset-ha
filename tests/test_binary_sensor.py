@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.kwikset import _async_update_devices
 from custom_components.kwikset.const import DOMAIN
 from custom_components.kwikset.const import WEBSOCKET_FALLBACK_POLL_INTERVAL
 from custom_components.kwikset.device import KwiksetDeviceDataUpdateCoordinator
@@ -190,3 +191,64 @@ async def test_supported_locks_keep_user_polling_with_websocket(
     assert door.update_interval == timedelta(seconds=45)
     assert other.update_interval == timedelta(seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL)
 
+
+async def test_dynamic_device_discovery_adds_sensor_once(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.side_effect = lambda device_id: (
+        dict(DOOR_INFO) if device_id == MOCK_DEVICE_ID_2 else dict(MOCK_DEVICE_INFO)
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    assert not hass.states.async_entity_ids("binary_sensor")
+
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert (
+        registry.async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID_2}_door_position"
+        )
+        is not None
+    )
+
+    hass.bus.async_fire(f"{DOMAIN}_new_device", {})
+    await hass.async_block_till_done()
+    assert len(hass.states.async_entity_ids("binary_sensor")) == 1
+
+
+async def test_failed_discovery_retries_before_registering_sensor(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    def device_info(device_id: str) -> dict:
+        if device_id == MOCK_DEVICE_ID_2:
+            raise ValueError("New device is not ready")
+        return dict(MOCK_DEVICE_INFO)
+
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    mock_api.device.get_device_info.side_effect = device_info
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert MOCK_DEVICE_ID_2 not in entry.runtime_data.devices
+    assert MOCK_DEVICE_ID_2 not in entry.runtime_data.known_devices
+    assert not hass.states.async_entity_ids("binary_sensor")
+
+    mock_api.device.get_device_info.side_effect = lambda device_id: (
+        dict(DOOR_INFO) if device_id == MOCK_DEVICE_ID_2 else dict(MOCK_DEVICE_INFO)
+    )
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert MOCK_DEVICE_ID_2 in entry.runtime_data.devices
+    assert len(hass.states.async_entity_ids("binary_sensor")) == 1

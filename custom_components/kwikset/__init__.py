@@ -609,7 +609,10 @@ async def _async_add_new_devices(
                 access_code_store=ac_store,
                 access_code_data=ac_data,
             )
-            await coordinator.async_config_entry_first_refresh()
+            # Runtime discovery happens after the entry's startup refresh phase.
+            await coordinator.async_refresh()
+            if not coordinator.last_update_success:
+                continue
             runtime_data.devices[device_id] = coordinator
             runtime_data.known_devices.add(device_id)
 
