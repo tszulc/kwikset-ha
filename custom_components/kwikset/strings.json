@@ -693,10 +693,10 @@
             "message": "Weekly access requires start_time, end_time, and days to be provided."
         },
         "get_access_codes_failed": {
-            "message": "Failed to retrieve cloud access codes. Check your connection and try again."
+            "message": "Cloud access-code query failed ({error_detail})."
         },
         "get_access_code_status_failed": {
-            "message": "Failed to retrieve access code sync status. Check the operation token and try again."
+            "message": "Access-code sync-status query failed ({error_detail})."
         }
     },
     "issues": {

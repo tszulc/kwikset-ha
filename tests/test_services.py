@@ -12,10 +12,14 @@ import datetime
 from copy import deepcopy
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
+from unittest.mock import patch
 
 import pytest
+from aiohttp import ClientResponseError
 from aiokwikset import DayOfWeek
 from aiokwikset import ScheduleType
+from aiokwikset.errors import RequestError
+from aiokwikset.errors import Unauthenticated
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -35,6 +39,7 @@ from custom_components.kwikset.const import SERVICE_INVITE_USER
 from custom_components.kwikset.const import SERVICE_LIST_ACCESS_CODES
 from custom_components.kwikset.const import SERVICE_LIST_USERS
 from custom_components.kwikset.const import SERVICE_UPDATE_USER
+from custom_components.kwikset.services import _access_code_query_error_detail
 from custom_components.kwikset.services import _build_schedule
 from custom_components.kwikset.services import _resolve_config_entry
 from custom_components.kwikset.services import _resolve_coordinator
@@ -1010,6 +1015,12 @@ class TestMinimumCodeEnforcement:
 class TestCloudAccessCodeQueries:
     """Read-only queries must report cloud data independently of HA tracking."""
 
+    def test_error_category_uses_underlying_cause_without_message(self) -> None:
+        error = HomeAssistantError("private wrapper message")
+        error.__cause__ = TimeoutError("private request URL")
+
+        assert _access_code_query_error_detail(error) == "TimeoutError"
+
     @pytest.mark.parametrize("cloud_codes", [[], [{"slot": 7, "name": "App code"}]])
     async def test_get_cloud_codes(
         self, hass: HomeAssistant, mock_api: MagicMock, cloud_codes: list[dict]
@@ -1106,6 +1117,64 @@ class TestCloudAccessCodeQueries:
             )
 
         assert exc_info.value.translation_key == error_key
+        assert exc_info.value.translation_placeholders == {"error_detail": "ValueError"}
+
+    @pytest.mark.parametrize("status", [401, 403, 404])
+    @pytest.mark.parametrize(
+        ("service", "method", "fields"),
+        [
+            (SERVICE_GET_ACCESS_CODES, "get_access_codes", {}),
+            (
+                SERVICE_GET_ACCESS_CODE_STATUS,
+                "get_access_code_status",
+                {"token": "private-operation-token"},
+            ),
+        ],
+    )
+    async def test_http_failure_preserves_status_without_request_secrets(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        *,
+        status: int,
+        service: str,
+        method: str,
+        fields: dict,
+    ) -> None:
+        ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        monkeypatch.setattr("custom_components.kwikset.device.RETRY_DELAY_SECONDS", 0)
+        http_error = ClientResponseError(
+            MagicMock(real_url="https://example.invalid/private-operation-token"),
+            (),
+            status=status,
+            message="private response body",
+        )
+        error = (
+            Unauthenticated("private credentials")
+            if status in (401, 403)
+            else RequestError("private request URL")
+        )
+        error.__cause__ = http_error
+        setattr(mock_api.device, method, AsyncMock(side_effect=error))
+
+        with (
+            patch.object(coordinator, "_raise_auth_failed") as auth_failure,
+            pytest.raises(HomeAssistantError) as exc_info,
+        ):
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                {"device_id": ha_device_id, **fields},
+                blocking=True,
+                return_response=True,
+            )
+
+        assert exc_info.value.translation_key == service + "_failed"
+        assert exc_info.value.translation_placeholders == {
+            "error_detail": f"HTTP {status}"
+        }
+        auth_failure.assert_not_called()
 
     @pytest.mark.parametrize("token", [None, ""])
     async def test_missing_or_empty_token_is_rejected(

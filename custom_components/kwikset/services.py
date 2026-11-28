@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 import voluptuous as vol
+from aiohttp import ClientResponseError
 from aiokwikset.access_code import AccessCodeSchedule
 from aiokwikset.access_code import DayOfWeek
 from aiokwikset.access_code import ScheduleType
@@ -828,6 +829,18 @@ SERVICE_GET_ACCESS_CODE_STATUS_SCHEMA = vol.Schema(
 )
 
 
+def _access_code_query_error_detail(error: Exception) -> str:
+    """Expose HTTP status without including request URLs, tokens, or payloads."""
+    cause: BaseException | None = error
+    detail = type(error).__name__
+    while cause is not None:
+        if isinstance(cause, ClientResponseError):
+            return f"HTTP {cause.status}"
+        detail = type(cause).__name__
+        cause = cause.__cause__
+    return detail
+
+
 async def async_handle_get_access_codes(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
@@ -835,12 +848,13 @@ async def async_handle_get_access_codes(
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
         codes = await coordinator.get_access_codes()
-    except HomeAssistantError:
-        raise
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="get_access_codes_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
         ) from err
     return {"access_codes": list(codes), "total": len(codes)}
 
@@ -852,12 +866,13 @@ async def async_handle_get_access_code_status(
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
         return await coordinator.get_access_code_status(call.data["token"])
-    except HomeAssistantError:
-        raise
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="get_access_code_status_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
         ) from err
 
 
