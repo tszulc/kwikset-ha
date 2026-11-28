@@ -586,6 +586,10 @@ This returns the cloud status response unchanged, so vendor-specific fields rema
 available for investigation. A token from create/edit alone does not confirm the
 code was programmed successfully. These action responses are **not redacted** and
 may contain PINs or personal information; remove sensitive values before sharing.
+Query failures include the HTTP status when available, or an exception category
+otherwise. Share that error text when troubleshooting. An endpoint returning
+HTTP 403 does not by itself establish that your account password is incorrect;
+these diagnostic queries do not start account-wide reauthentication.
 Reload the integration after installing this update to register the new actions.
 
 ### Debug Logging

@@ -169,6 +169,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self,
         api_call: Callable[..., Awaitable[_T]],
         *args: Any,
+        reauth_on_failure: bool = True,
         **kwargs: Any,
     ) -> _T:
         """Execute API call with retry logic.
@@ -194,8 +195,12 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                         self.hass, self.config_entry, self.api_client
                     ):
                         continue
+                if not reauth_on_failure:
+                    raise
                 self._raise_auth_failed(err)
             except Unauthenticated as err:
+                if not reauth_on_failure:
+                    raise
                 self._raise_auth_failed(err)
             except TimeoutError as err:
                 # Treat as transient: retry, then escalate to UpdateFailed via
@@ -1241,6 +1246,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         return await self._api_call_with_retry(
             self.api_client.device.get_access_codes,
             self.device_id,
+            reauth_on_failure=False,
         )
 
     async def get_access_code_status(self, token: str) -> dict[str, Any]:
@@ -1250,6 +1256,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             self.api_client.device.get_access_code_status,
             self.device_id,
             token,
+            reauth_on_failure=False,
         )
 
     async def create_access_code(
