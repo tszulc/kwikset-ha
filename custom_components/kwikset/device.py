@@ -60,6 +60,8 @@ _T = TypeVar("_T")
 
 # API response keys (avoid magic strings throughout the code)
 _KEY_DOOR_STATUS = "doorstatus"
+_KEY_DOOR_POSITION = "doorposition"
+_KEY_DOOR_SENSOR_ENABLED = "isdoorstatusenabled"
 _KEY_BATTERY = "batterypercentage"
 _KEY_MODEL = "modelnumber"
 _KEY_SERIAL = "serialnumber"
@@ -105,6 +107,8 @@ class KwiksetDeviceData(TypedDict, total=False):
 
     device_info: dict[str, Any]
     door_status: str
+    door_position: str | None
+    door_sensor_enabled: bool | None
     battery_percentage: int | None
     model_number: str
     serial_number: str
@@ -405,6 +409,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         return KwiksetDeviceData(
             device_info=info,
             door_status=door_status,
+            door_position=info.get(_KEY_DOOR_POSITION),
+            door_sensor_enabled=self._parse_bool(info.get(_KEY_DOOR_SENSOR_ENABLED)),
             battery_percentage=info.get(_KEY_BATTERY),
             model_number=info.get(_KEY_MODEL, "Unknown"),
             serial_number=info.get(_KEY_SERIAL, "Unknown"),
@@ -460,6 +466,14 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         door_status = event_data.get(_KEY_DOOR_STATUS)
         if door_status is not None:
             updated["door_status"] = door_status
+
+        door_position = event_data.get(_KEY_DOOR_POSITION)
+        if door_position is not None:
+            updated["door_position"] = door_position
+
+        door_sensor_enabled = event_data.get(_KEY_DOOR_SENSOR_ENABLED)
+        if door_sensor_enabled is not None:
+            updated["door_sensor_enabled"] = self._parse_bool(door_sensor_enabled)
 
         battery = event_data.get(_KEY_BATTERY)
         if battery is not None:
@@ -556,6 +570,27 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def manufacturer(self) -> str:
         """Return manufacturer (always Kwikset)."""
         return "Kwikset"
+
+    @property
+    def supports_door_sensor(self) -> bool:
+        """Identify locks reporting door position or an enabled door sensor."""
+        return bool(
+            self.data
+            and (
+                self.data.get("door_position") is not None
+                or self.data.get("door_sensor_enabled") is True
+            )
+        )
+
+    @property
+    def door_open(self) -> bool | None:
+        """Return physical door position, independent of the deadbolt state."""
+        if not self.data or self.data.get("door_sensor_enabled") is False:
+            return None
+        position = self.data.get("door_position")
+        if not isinstance(position, str):
+            return None
+        return {"opened": True, "closed": False}.get(position.casefold())
 
     @property
     def model(self) -> str:

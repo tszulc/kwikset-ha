@@ -58,6 +58,7 @@ from .services import async_setup_services
 from .services import async_unload_services
 
 PLATFORMS: list[Platform] = [
+    Platform.BINARY_SENSOR,
     Platform.EVENT,
     Platform.LOCK,
     Platform.SENSOR,
@@ -367,19 +368,24 @@ async def _async_setup_websocket(
 
 
 def _apply_websocket_poll_interval(entry: KwiksetConfigEntry) -> None:
-    """Increase polling interval while websocket is providing real-time updates."""
+    """Keep door-sensor polling; use heartbeat polling for other locks."""
     ws_interval = timedelta(seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL)
     for coordinator in entry.runtime_data.devices.values():
-        if coordinator.update_interval != ws_interval:
+        interval = (
+            timedelta(seconds=_get_update_interval(entry))
+            if coordinator.supports_door_sensor
+            else ws_interval
+        )
+        if coordinator.update_interval != interval:
             LOGGER.debug(
-                "WebSocket active — slowing polling for %s from %ss to %ss",
+                "WebSocket active — setting polling for %s from %ss to %ss",
                 coordinator.device_name,
                 coordinator.update_interval.total_seconds()
                 if coordinator.update_interval
                 else None,
-                WEBSOCKET_FALLBACK_POLL_INTERVAL,
+                interval.total_seconds(),
             )
-            coordinator.set_update_interval(ws_interval)
+            coordinator.set_update_interval(interval)
 
 
 def _restore_user_poll_interval(entry: KwiksetConfigEntry) -> None:
@@ -705,20 +711,15 @@ async def _async_options_updated(
 ) -> None:
     """Handle options update by applying new polling interval to coordinators.
 
-    If the websocket is active, the user's new interval is saved but not
-    applied until the websocket disconnects. The safety-net heartbeat
-    interval remains in effect.
+    Door sensors keep the user's interval even with an active websocket.
+    Other locks retain the safety-net heartbeat until it disconnects.
     """
     devices = entry.runtime_data.devices
     if not devices:
         return
 
-    # When websocket is active, keep the heartbeat interval — the user's
-    # preference is persisted in options and will be applied if websocket drops.
     if entry.runtime_data.websocket_subscribed:
-        LOGGER.debug(
-            "WebSocket active — user interval saved but heartbeat polling unchanged"
-        )
+        _apply_websocket_poll_interval(entry)
         return
 
     new_interval = _get_update_interval(entry)
