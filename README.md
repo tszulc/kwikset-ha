@@ -344,6 +344,55 @@ Each Kwikset lock creates the following entities:
 |--------|------|----------|-------------|
 | `sensor.<device_name>_battery` | Sensor | Diagnostic | Battery percentage (0-100%) |
 
+### Door Position
+
+Locks that report physical door position, including Halo Select with Door Status
+enabled and calibrated in the Kwikset/Weiser app, expose:
+
+| Entity | Type | Description |
+|--------|------|-------------|
+| `binary_sensor.<device_name>_door_position` | Door | Open/Closed, independently of the deadbolt's Locked/Unlocked state |
+
+The sensor is attached to the existing lock device. It reports **Unknown** when
+door sensing is disabled or its position is missing/unrecognized, and
+**Unavailable** when device updates fail. Locks without door-position data do not
+gain a door sensor.
+
+Door position updates from cloud polling and from WebSocket events when supplied.
+Supported locks retain your configured polling interval even with an active
+WebSocket connection. Cloud updates can be delayed: verify the sensor follows your
+physical door before using it for automatic locking.
+
+For example, lock 30 seconds after the door changes from Open to Closed. Replace
+both entity IDs with those shown on your lock's HA device page:
+
+```yaml
+alias: Lock after door closes
+trigger:
+  - platform: state
+    entity_id: binary_sensor.front_door_door_position
+    from: "on"
+    to: "off"
+    for: "00:00:30"
+condition:
+  - condition: state
+    entity_id: binary_sensor.front_door_door_position
+    state: "off"
+  - condition: state
+    entity_id: lock.front_door_lock
+    state: "unlocked"
+action:
+  - service: lock.lock
+    target:
+      entity_id: lock.front_door_lock
+mode: restart
+```
+
+In automations, a door sensor's `on` means Open and `off` means Closed. Unknown and
+Unavailable do not satisfy the Closed condition. This example runs after a door
+closure; customize the triggers separately if you also want locking after an
+unlock while the door stays closed.
+
 ### Switch Entities
 | Entity | Type | Category | Description |
 |--------|------|----------|-------------|

@@ -1,0 +1,254 @@
+"""Verify physical door position from polling, push updates, and HA entities."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest.mock import MagicMock
+
+import pytest
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.kwikset import _async_update_devices
+from custom_components.kwikset.const import DOMAIN
+from custom_components.kwikset.const import WEBSOCKET_FALLBACK_POLL_INTERVAL
+from custom_components.kwikset.device import KwiksetDeviceDataUpdateCoordinator
+
+from .conftest import MOCK_DEVICE_ID
+from .conftest import MOCK_DEVICE_ID_2
+from .conftest import MOCK_DEVICE_INFO
+from .conftest import MOCK_DEVICE_INFO_2
+from .conftest import MOCK_DEVICE_NAME
+from .conftest import MOCK_DEVICES
+
+# Only non-sensitive fields needed from the user's closed/open diagnostics.
+DOOR_INFO = {
+    **MOCK_DEVICE_INFO,
+    "modelnumber": "HALO-03-00",
+    "doorstatus": "Unlocked",
+    "doorposition": "closed",
+    "isdoorstatusenabled": "true",
+    "doorsettings": "enabled",
+    "dooropenedtime": 0,
+}
+
+
+@pytest.fixture
+async def door_coordinator(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry: MockConfigEntry,
+) -> KwiksetDeviceDataUpdateCoordinator:
+    """Create a coordinator using the confirmed door-position response shape."""
+    mock_api.device.get_device_info.return_value = dict(DOOR_INFO)
+    coordinator = KwiksetDeviceDataUpdateCoordinator(
+        hass, mock_api, MOCK_DEVICE_ID, MOCK_DEVICE_NAME, 30, mock_config_entry
+    )
+    await coordinator.async_config_entry_first_refresh()
+    return coordinator
+
+
+async def test_polling_distinguishes_door_position_from_deadbolt(
+    door_coordinator: KwiksetDeviceDataUpdateCoordinator, mock_api: MagicMock
+) -> None:
+    """Replay the closed/open diagnostic fields while the bolt stays unlocked."""
+    assert door_coordinator.supports_door_sensor
+    assert door_coordinator.door_open is False
+    assert door_coordinator.status == "Unlocked"
+    mock_api.device.get_device_info.return_value = {
+        **DOOR_INFO,
+        "doorposition": "opened",
+        "dooropenedtime": 1,
+    }
+
+    await door_coordinator.async_refresh()
+
+    assert door_coordinator.door_open is True
+    assert door_coordinator.status == "Unlocked"
+
+
+@pytest.mark.parametrize("position", [None, "unknown", "", 123])
+async def test_unknown_position_never_means_closed(
+    door_coordinator: KwiksetDeviceDataUpdateCoordinator,
+    mock_api: MagicMock,
+    position: object,
+) -> None:
+    mock_api.device.get_device_info.return_value = {
+        **DOOR_INFO,
+        "doorposition": position,
+    }
+
+    await door_coordinator.async_refresh()
+
+    assert door_coordinator.door_open is None
+
+
+@pytest.mark.parametrize("enabled", [False, "false"])
+async def test_disabled_sensor_does_not_report_a_stale_closed_position(
+    door_coordinator: KwiksetDeviceDataUpdateCoordinator,
+    mock_api: MagicMock,
+    enabled: bool | str,
+) -> None:
+    mock_api.device.get_device_info.return_value = {
+        **DOOR_INFO,
+        "isdoorstatusenabled": enabled,
+    }
+
+    await door_coordinator.async_refresh()
+
+    assert door_coordinator.door_open is None
+
+
+async def test_push_updates_and_null_fields(
+    door_coordinator: KwiksetDeviceDataUpdateCoordinator,
+) -> None:
+    door_coordinator.handle_realtime_event({"doorposition": "opened"})
+    assert door_coordinator.door_open is True
+    door_coordinator.handle_realtime_event(
+        {"doorposition": None, "isdoorstatusenabled": None, "batterypercentage": 70}
+    )
+    assert door_coordinator.door_open is True
+    door_coordinator.handle_realtime_event({"doorposition": "closed"})
+    assert door_coordinator.door_open is False
+    door_coordinator.handle_realtime_event({"isdoorstatusenabled": "false"})
+    assert door_coordinator.door_open is None
+    door_coordinator.handle_realtime_event({"isdoorstatusenabled": "true"})
+    assert door_coordinator.door_open is False
+
+
+async def test_entity_registration_updates_and_availability(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.return_value = dict(DOOR_INFO)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID}_door_position"
+    )
+    lock_id = registry.async_get_entity_id("lock", DOMAIN, f"{MOCK_DEVICE_ID}_lock")
+    assert entity_id is not None
+    assert lock_id is not None
+    assert (
+        registry.async_get(entity_id).device_id == registry.async_get(lock_id).device_id
+    )
+    assert hass.states.get(entity_id).state == "off"
+    assert hass.states.get(entity_id).attributes["device_class"] == "door"
+    coordinator = entry.runtime_data.devices[MOCK_DEVICE_ID]
+
+    coordinator.handle_realtime_event({"doorposition": "opened"})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "on"
+    assert hass.states.get(lock_id).state == "unlocked"
+
+    coordinator.handle_realtime_event({"doorposition": "unknown"})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unknown"
+
+    coordinator.async_set_update_error(RuntimeError("Device offline"))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity_id).state == "unavailable"
+
+
+async def test_supported_locks_keep_user_polling_with_websocket(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_device_info.side_effect = lambda device_id: (
+        dict(DOOR_INFO) if device_id == MOCK_DEVICE_ID else dict(MOCK_DEVICE_INFO_2)
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    door = entry.runtime_data.devices[MOCK_DEVICE_ID]
+    other = entry.runtime_data.devices[MOCK_DEVICE_ID_2]
+    assert entry.runtime_data.websocket_subscribed
+    assert door.update_interval == timedelta(seconds=30)
+    assert other.update_interval == timedelta(seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL)
+    registry = er.async_get(hass)
+    assert (
+        registry.async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID_2}_door_position"
+        )
+        is None
+    )
+
+    hass.config_entries.async_update_entry(entry, options={"refresh_interval": 45})
+    await hass.async_block_till_done()
+    assert door.update_interval == timedelta(seconds=45)
+    assert other.update_interval == timedelta(seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL)
+
+    mock_api.subscriptions.set_on_disconnect.call_args[0][0]()
+    assert other.update_interval == timedelta(seconds=45)
+    mock_api.subscriptions.set_on_reconnect.call_args[0][0]()
+    await hass.async_block_till_done()
+    assert door.update_interval == timedelta(seconds=45)
+    assert other.update_interval == timedelta(seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL)
+
+
+async def test_dynamic_device_discovery_adds_sensor_once(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.side_effect = lambda device_id: (
+        dict(DOOR_INFO) if device_id == MOCK_DEVICE_ID_2 else dict(MOCK_DEVICE_INFO)
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    assert not hass.states.async_entity_ids("binary_sensor")
+
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert (
+        registry.async_get_entity_id(
+            "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID_2}_door_position"
+        )
+        is not None
+    )
+
+    hass.bus.async_fire(f"{DOMAIN}_new_device", {})
+    await hass.async_block_till_done()
+    assert len(hass.states.async_entity_ids("binary_sensor")) == 1
+
+
+async def test_failed_discovery_retries_before_registering_sensor(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    def device_info(device_id: str) -> dict:
+        if device_id == MOCK_DEVICE_ID_2:
+            raise ValueError("New device is not ready")
+        return dict(MOCK_DEVICE_INFO)
+
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    mock_api.device.get_device_info.side_effect = device_info
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert MOCK_DEVICE_ID_2 not in entry.runtime_data.devices
+    assert MOCK_DEVICE_ID_2 not in entry.runtime_data.known_devices
+    assert not hass.states.async_entity_ids("binary_sensor")
+
+    mock_api.device.get_device_info.side_effect = lambda device_id: (
+        dict(DOOR_INFO) if device_id == MOCK_DEVICE_ID_2 else dict(MOCK_DEVICE_INFO)
+    )
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert MOCK_DEVICE_ID_2 in entry.runtime_data.devices
+    assert len(hass.states.async_entity_ids("binary_sensor")) == 1

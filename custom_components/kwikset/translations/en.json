@@ -593,6 +593,11 @@
             "autolock_switch": {
                 "name": "Auto Lock"
             }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Door position"
+            }
         }
     },
     "exceptions": {
