@@ -84,6 +84,8 @@ SERVICE_ENABLE_ACCESS_CODE: Final = "enable_access_code"
 SERVICE_DELETE_ACCESS_CODE: Final = "delete_access_code"
 SERVICE_DELETE_ALL_ACCESS_CODES: Final = "delete_all_access_codes"
 SERVICE_LIST_ACCESS_CODES: Final = "list_access_codes"
+SERVICE_GET_ACCESS_CODES: Final = "get_access_codes"
+SERVICE_GET_ACCESS_CODE_STATUS: Final = "get_access_code_status"
 SERVICE_SET_AUTOLOCK: Final = "set_autolock"
 
 # Auto-lock delay options (seconds) — must match aiokwikset.const.AUTOLOCK_DELAY_VALID

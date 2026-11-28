@@ -1235,6 +1235,23 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     # Access Code Actions
     # -------------------------------------------------------------------------
 
+    async def get_access_codes(self) -> list[dict[str, Any]]:
+        """Read access codes directly from the cloud without changing HA metadata."""
+        assert self.api_client.device is not None
+        return await self._api_call_with_retry(
+            self.api_client.device.get_access_codes,
+            self.device_id,
+        )
+
+    async def get_access_code_status(self, token: str) -> dict[str, Any]:
+        """Read the cloud sync status for a create or edit operation."""
+        assert self.api_client.device is not None
+        return await self._api_call_with_retry(
+            self.api_client.device.get_access_code_status,
+            self.device_id,
+            token,
+        )
+
     async def create_access_code(
         self,
         code: str,

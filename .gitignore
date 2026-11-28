@@ -134,3 +134,14 @@ dmypy.json
 .github/docs/
 .github/instructions/
 .github/prompts/
+
+# MacOS
+.DS_Store
+
+# AI
+.codex/
+
+# IDEs and editors
+.idea/
+.vs/
+.vscode/

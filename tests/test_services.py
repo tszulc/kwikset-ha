@@ -9,6 +9,7 @@ Quality Scale: Platinum tier - comprehensive service testing infrastructure.
 from __future__ import annotations
 
 import datetime
+from copy import deepcopy
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
@@ -28,6 +29,8 @@ from custom_components.kwikset.const import SERVICE_DELETE_USER
 from custom_components.kwikset.const import SERVICE_DISABLE_ACCESS_CODE
 from custom_components.kwikset.const import SERVICE_EDIT_ACCESS_CODE
 from custom_components.kwikset.const import SERVICE_ENABLE_ACCESS_CODE
+from custom_components.kwikset.const import SERVICE_GET_ACCESS_CODE_STATUS
+from custom_components.kwikset.const import SERVICE_GET_ACCESS_CODES
 from custom_components.kwikset.const import SERVICE_INVITE_USER
 from custom_components.kwikset.const import SERVICE_LIST_ACCESS_CODES
 from custom_components.kwikset.const import SERVICE_LIST_USERS
@@ -111,6 +114,8 @@ class TestServiceRegistration:
         assert hass.services.has_service(DOMAIN, SERVICE_DELETE_ACCESS_CODE)
         assert hass.services.has_service(DOMAIN, SERVICE_DELETE_ALL_ACCESS_CODES)
         assert hass.services.has_service(DOMAIN, SERVICE_LIST_ACCESS_CODES)
+        assert hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODES)
+        assert hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODE_STATUS)
         assert hass.services.has_service(DOMAIN, SERVICE_INVITE_USER)
         assert hass.services.has_service(DOMAIN, SERVICE_UPDATE_USER)
         assert hass.services.has_service(DOMAIN, SERVICE_DELETE_USER)
@@ -151,6 +156,8 @@ class TestServiceRegistration:
 
         # Services should be gone since no entries left
         assert not hass.services.has_service(DOMAIN, SERVICE_CREATE_ACCESS_CODE)
+        assert not hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODES)
+        assert not hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODE_STATUS)
 
 
 # =============================================================================
@@ -998,6 +1005,130 @@ class TestMinimumCodeEnforcement:
 # =============================================================================
 # List Access Codes Tests
 # =============================================================================
+
+
+class TestCloudAccessCodeQueries:
+    """Read-only queries must report cloud data independently of HA tracking."""
+
+    @pytest.mark.parametrize("cloud_codes", [[], [{"slot": 7, "name": "App code"}]])
+    async def test_get_cloud_codes(
+        self, hass: HomeAssistant, mock_api: MagicMock, cloud_codes: list[dict]
+    ) -> None:
+        ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        await coordinator.async_track_access_code(
+            slot=0, name="Pending HA code", code="1234", schedule_type="all_day"
+        )
+        original_data = deepcopy(coordinator.data)
+        original_codes = deepcopy(coordinator.access_codes)
+        mock_api.device.get_access_codes = AsyncMock(return_value=cloud_codes)
+
+        result = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_ACCESS_CODES,
+            {"device_id": ha_device_id},
+            blocking=True,
+            return_response=True,
+        )
+
+        assert result == {"access_codes": cloud_codes, "total": len(cloud_codes)}
+        mock_api.device.get_access_codes.assert_awaited_once_with(MOCK_DEVICE_ID)
+        assert coordinator.data == original_data
+        assert coordinator.access_codes == original_codes
+        mock_api.device.create_access_code.assert_not_called()
+        mock_api.device.edit_access_code.assert_not_called()
+
+    async def test_get_sync_status(
+        self, hass: HomeAssistant, mock_api: MagicMock
+    ) -> None:
+        ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        original_data = deepcopy(coordinator.data)
+        original_codes = deepcopy(coordinator.access_codes)
+        # The API schema is not interpreted: preserve unknown fields for diagnosis.
+        response = {"data": [{"vendor_field": "vendor_value"}]}
+        mock_api.device.get_access_code_status = AsyncMock(return_value=response)
+
+        result = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_ACCESS_CODE_STATUS,
+            {"device_id": ha_device_id, "token": "operation-token"},
+            blocking=True,
+            return_response=True,
+        )
+
+        assert result == response
+        mock_api.device.get_access_code_status.assert_awaited_once_with(
+            MOCK_DEVICE_ID, "operation-token"
+        )
+        assert coordinator.data == original_data
+        assert coordinator.access_codes == original_codes
+        mock_api.device.create_access_code.assert_not_called()
+        mock_api.device.edit_access_code.assert_not_called()
+
+    @pytest.mark.parametrize(
+        ("service", "method", "fields", "error_key"),
+        [
+            (
+                SERVICE_GET_ACCESS_CODES,
+                "get_access_codes",
+                {},
+                "get_access_codes_failed",
+            ),
+            (
+                SERVICE_GET_ACCESS_CODE_STATUS,
+                "get_access_code_status",
+                {"token": "operation-token"},
+                "get_access_code_status_failed",
+            ),
+        ],
+    )
+    async def test_cloud_failure_is_reported(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        *,
+        service: str,
+        method: str,
+        fields: dict,
+        error_key: str,
+    ) -> None:
+        ha_device_id, _coordinator = await _setup_entry_with_device(hass, mock_api)
+        setattr(
+            mock_api.device, method, AsyncMock(side_effect=ValueError("Bad response"))
+        )
+
+        with pytest.raises(HomeAssistantError) as exc_info:
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                {"device_id": ha_device_id, **fields},
+                blocking=True,
+                return_response=True,
+            )
+
+        assert exc_info.value.translation_key == error_key
+
+    @pytest.mark.parametrize("token", [None, ""])
+    async def test_missing_or_empty_token_is_rejected(
+        self, hass: HomeAssistant, mock_api: MagicMock, token: str | None
+    ) -> None:
+        import voluptuous as vol
+
+        ha_device_id, _coordinator = await _setup_entry_with_device(hass, mock_api)
+        mock_api.device.get_access_code_status = AsyncMock()
+        fields = {"device_id": ha_device_id}
+        if token is not None:
+            fields["token"] = token
+
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(
+                DOMAIN,
+                SERVICE_GET_ACCESS_CODE_STATUS,
+                fields,
+                blocking=True,
+                return_response=True,
+            )
+
+        mock_api.device.get_access_code_status.assert_not_called()
 
 
 class TestListAccessCodes:

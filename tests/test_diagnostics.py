@@ -7,8 +7,10 @@ Quality Scale: Gold tier - diagnostics test coverage.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from unittest.mock import MagicMock
 
+import pytest
 from homeassistant.core import HomeAssistant
 
 from custom_components.kwikset.diagnostics import async_get_config_entry_diagnostics
@@ -110,6 +112,93 @@ class TestDiagnostics:
         assert device["audio_status"] is True
         assert device["secure_screen_status"] is False
         assert device["last_update_success"] is True
+        assert device["raw_device_info"]["doorstatus"] == "Locked"
+        assert device["raw_device_info"]["serialnumber"] == "**REDACTED**"
+
+    async def test_raw_device_info_redacts_nested_secrets_without_mutating_cache(
+        self,
+        hass: HomeAssistant,
+        mock_coordinator: MagicMock,
+    ) -> None:
+        """Preserve unknown status fields while hiding sensitive API values."""
+        sensitive_keys = (
+            "deviceid",
+            "device_id",
+            "serialnumber",
+            "serial_number",
+            "userid",
+            "homeid",
+            "email",
+            "firstname",
+            "lastname",
+            "password",
+            "stored_password",
+            "accessToken",
+            "refresh_token",
+            "id-token",
+            "clientSecret",
+            "authorization",
+            "accesscodecrc",
+            "accesscodesixtyfour",
+            "accesscodeeight",
+            "accesscodebyindex",
+            "singleAccessCodeCrc",
+            "lockmqresponse",
+            "code",
+            "pin",
+            "pinCode",
+            "macAddress",
+            "ip_address",
+            "latitude",
+            "longitude",
+        )
+        raw = {
+            "doorstatus": "Unlocked",
+            "unknown_door_position": "Open",
+            "sensor_enabled": True,
+            "sensor_error": None,
+            "batterypercentage": 85,
+            "nested": [dict.fromkeys(sensitive_keys, "sensitive")],
+            "accesscodebyindex": '{"1": {"code": "123456"}}',
+            "lockmqresponse": "opaque-sensitive-payload",
+        }
+        mock_coordinator.data = {"device_info": raw}
+        original = deepcopy(mock_coordinator.data)
+        entry = MagicMock()
+        entry.data = {}
+        entry.options = {}
+        entry.runtime_data.devices = {MOCK_DEVICE_ID: mock_coordinator}
+
+        result = await async_get_config_entry_diagnostics(hass, entry)
+
+        device = result["devices"][0]
+        assert device["device_id"] == "**REDACTED**"
+        exported = device["raw_device_info"]
+        assert exported == {
+            **raw,
+            "nested": [dict.fromkeys(sensitive_keys, "**REDACTED**")],
+            "accesscodebyindex": "**REDACTED**",
+            "lockmqresponse": "**REDACTED**",
+        }
+        assert mock_coordinator.data == original
+
+    @pytest.mark.parametrize("data", [None, {}, {"device_info": {}}])
+    async def test_raw_device_info_handles_missing_data(
+        self,
+        hass: HomeAssistant,
+        mock_coordinator: MagicMock,
+        data: dict | None,
+    ) -> None:
+        """Diagnostics remain downloadable before device data is available."""
+        mock_coordinator.data = data
+        entry = MagicMock()
+        entry.data = {}
+        entry.options = {}
+        entry.runtime_data.devices = {MOCK_DEVICE_ID: mock_coordinator}
+
+        result = await async_get_config_entry_diagnostics(hass, entry)
+
+        assert result["devices"][0]["raw_device_info"] == {}
 
     async def test_diagnostics_handles_empty_devices(
         self,
@@ -145,6 +234,7 @@ class TestDiagnostics:
         coordinator2.audio_status = False
         coordinator2.secure_screen_status = True
         coordinator2.last_update_success = True
+        coordinator2.data = {}
 
         entry = MagicMock()
         entry.title = "Test Home"

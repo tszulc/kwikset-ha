@@ -537,6 +537,57 @@ automation:
 3. Verify lock WiFi connection
 4. Check Home Assistant logs for details
 
+### Comparing raw device status
+
+Downloaded diagnostics include `raw_device_info` for each lock, with identifiers,
+credentials, and access-code payloads redacted. These fields come from the most
+recent device-info refresh; downloading diagnostics does not request new data.
+
+To investigate a Halo Select door sensor:
+
+1. Install this version and reload the Kwikset integration.
+2. Keep the deadbolt unlocked and close the door.
+3. Reload the integration to fetch current device info, then download diagnostics
+   from **Settings → Devices & Services → Kwikset**.
+4. Open the door, keep the deadbolt unlocked, reload again, and download a second
+   diagnostics file.
+5. Compare `raw_device_info` between the two files for fields that changed.
+
+These snapshots contain device-info responses, not a WebSocket event capture.
+Review diagnostics before sharing, since previously unknown API fields may contain
+personal information.
+
+### Checking cloud access codes and sync status
+
+Two read-only actions query the cloud directly, without modifying the lock or HA's
+stored access-code metadata. Run them from **Developer Tools → Actions** and select
+your Kwikset device. Replace the device ID in these examples with the HA device
+registry ID, not the lock's serial number.
+
+```yaml
+action: kwikset.get_access_codes
+data:
+  device_id: YOUR_HA_DEVICE_ID
+```
+
+The response contains `access_codes` and `total` from the cloud. Compare this with
+`kwikset.list_access_codes`, which returns HA's cached metadata and detected slots.
+
+To check a create or edit request, use the operation token returned by that action:
+
+```yaml
+action: kwikset.get_access_code_status
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  token: 'YOUR_OPERATION_TOKEN'
+```
+
+This returns the cloud status response unchanged, so vendor-specific fields remain
+available for investigation. A token from create/edit alone does not confirm the
+code was programmed successfully. These action responses are **not redacted** and
+may contain PINs or personal information; remove sensitive values before sharing.
+Reload the integration after installing this update to register the new actions.
+
 ### Debug Logging
 
 Enable debug logging to troubleshoot issues:

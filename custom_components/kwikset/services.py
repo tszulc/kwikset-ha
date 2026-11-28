@@ -54,6 +54,8 @@ from .const import SERVICE_DELETE_USER
 from .const import SERVICE_DISABLE_ACCESS_CODE
 from .const import SERVICE_EDIT_ACCESS_CODE
 from .const import SERVICE_ENABLE_ACCESS_CODE
+from .const import SERVICE_GET_ACCESS_CODE_STATUS
+from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_INVITE_USER
 from .const import SERVICE_LIST_ACCESS_CODES
 from .const import SERVICE_LIST_USERS
@@ -818,6 +820,46 @@ SERVICE_LIST_ACCESS_CODES_SCHEMA = vol.Schema(
     }
 )
 
+SERVICE_GET_ACCESS_CODE_STATUS_SCHEMA = vol.Schema(
+    {
+        vol.Required("device_id"): cv.string,
+        vol.Required("token"): vol.All(cv.string, vol.Length(min=1)),
+    }
+)
+
+
+async def async_handle_get_access_codes(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Read the cloud access-code list rather than HA's cached metadata."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        codes = await coordinator.get_access_codes()
+    except HomeAssistantError:
+        raise
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_access_codes_failed",
+        ) from err
+    return {"access_codes": list(codes), "total": len(codes)}
+
+
+async def async_handle_get_access_code_status(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return the cloud's unmodified operation-status response."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        return await coordinator.get_access_code_status(call.data["token"])
+    except HomeAssistantError:
+        raise
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_access_code_status_failed",
+        ) from err
+
 
 # =============================================================================
 # Home User Management Handlers
@@ -1016,6 +1058,18 @@ async def async_handle_set_autolock(
 # =============================================================================
 
 _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
+    (
+        SERVICE_GET_ACCESS_CODES,
+        SERVICE_LIST_ACCESS_CODES_SCHEMA,
+        async_handle_get_access_codes,
+        SupportsResponse.ONLY,
+    ),
+    (
+        SERVICE_GET_ACCESS_CODE_STATUS,
+        SERVICE_GET_ACCESS_CODE_STATUS_SCHEMA,
+        async_handle_get_access_code_status,
+        SupportsResponse.ONLY,
+    ),
     (
         SERVICE_CREATE_ACCESS_CODE,
         SERVICE_CREATE_ACCESS_CODE_SCHEMA,

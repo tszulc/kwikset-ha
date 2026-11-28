@@ -1,3 +1,23 @@
+get_access_codes:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+
+get_access_code_status:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    token:
+      required: true
+      selector:
+        text:
+
 create_access_code:
   fields:
     device_id:

@@ -356,6 +356,30 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_access_codes": {
+            "name": "Get cloud access codes",
+            "description": "Query access codes directly from the Kwikset cloud without changing HA tracking data. The response may contain PINs and personal information.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Get access code sync status",
+            "description": "Query the cloud sync status of an access-code create or edit request without changing the lock or HA tracking data.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "token": {
+                    "name": "Operation token",
+                    "description": "The token returned by the create or edit access code action."
+                }
+            }
         }
     },
     "config": {
@@ -667,6 +691,12 @@
         },
         "missing_weekly_fields": {
             "message": "Weekly access requires start_time, end_time, and days to be provided."
+        },
+        "get_access_codes_failed": {
+            "message": "Failed to retrieve cloud access codes. Check your connection and try again."
+        },
+        "get_access_code_status_failed": {
+            "message": "Failed to retrieve access code sync status. Check the operation token and try again."
         }
     },
     "issues": {
