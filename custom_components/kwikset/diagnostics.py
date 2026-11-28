@@ -28,6 +28,7 @@ TO_REDACT = {
     CONF_REFRESH_TOKEN,
     CONF_STORED_PASSWORD,
     CONF_HOME_ID,
+    "device_id",
     "deviceid",
     "serialnumber",
     "userid",
@@ -35,6 +36,36 @@ TO_REDACT = {
     "firstname",
     "lastname",
 }
+
+_RAW_KEYS_TO_REDACT = {key.replace("_", "").lower() for key in TO_REDACT} | {
+    "homeid",
+    "authorization",
+    "code",
+    "pin",
+    "pincode",
+    "lockmqresponse",
+    "macaddress",
+    "ipaddress",
+    "latitude",
+    "longitude",
+}
+
+
+def _redact_raw_device_info(value: Any) -> Any:
+    """Redact nested API fields without changing the coordinator's cached data."""
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            normalized = key.replace("_", "").replace("-", "").lower()
+            sensitive = normalized in _RAW_KEYS_TO_REDACT or any(
+                part in normalized
+                for part in ("accesscode", "password", "token", "secret")
+            )
+            result[key] = "**REDACTED**" if sensitive else _redact_raw_device_info(item)
+        return result
+    if isinstance(value, list):
+        return [_redact_raw_device_info(item) for item in value]
+    return value
 
 
 async def async_get_config_entry_diagnostics(
@@ -56,6 +87,9 @@ async def async_get_config_entry_diagnostics(
             "audio_status": coordinator.audio_status,
             "secure_screen_status": coordinator.secure_screen_status,
             "last_update_success": coordinator.last_update_success,
+            "raw_device_info": _redact_raw_device_info(
+                (coordinator.data or {}).get("device_info", {})
+            ),
         }
         devices_data.append(device_info)
 

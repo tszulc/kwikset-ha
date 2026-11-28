@@ -537,6 +537,26 @@ automation:
 3. Verify lock WiFi connection
 4. Check Home Assistant logs for details
 
+### Comparing raw device status
+
+Downloaded diagnostics include `raw_device_info` for each lock, with identifiers,
+credentials, and access-code payloads redacted. These fields come from the most
+recent device-info refresh; downloading diagnostics does not request new data.
+
+To investigate a Halo Select door sensor:
+
+1. Install this version and reload the Kwikset integration.
+2. Keep the deadbolt unlocked and close the door.
+3. Reload the integration to fetch current device info, then download diagnostics
+   from **Settings → Devices & Services → Kwikset**.
+4. Open the door, keep the deadbolt unlocked, reload again, and download a second
+   diagnostics file.
+5. Compare `raw_device_info` between the two files for fields that changed.
+
+These snapshots contain device-info responses, not a WebSocket event capture.
+Review diagnostics before sharing, since previously unknown API fields may contain
+personal information.
+
 ### Debug Logging
 
 Enable debug logging to troubleshoot issues:

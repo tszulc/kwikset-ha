@@ -130,6 +130,7 @@ dmypy.json
 .pyre/
 
 # Project-specific exclusions
+.codex/
 .github/copilot-instructions.md
 .github/docs/
 .github/instructions/
