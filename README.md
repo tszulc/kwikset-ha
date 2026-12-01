@@ -730,7 +730,9 @@ Each slot has `requested_index`, `returned_index`, and `status`. Confirmed
 `occupied` slots also include `name`. Only a successful sync with a matching index
 and a supported, valid name layout is counted. The decoder supports the observed
 length values 4 and 5, locating the name after the variable-length packed-code
-field without decoding or returning that field. Other statuses include
+field without decoding or returning that field. An observed optional tag `01`
+with a four-byte value is validated and skipped before reading the name; its
+meaning is not interpreted. Other tags and lengths remain unsupported. Other statuses include
 `unavailable`, `unrecognized_reply`, `sync_failed`, `sync_unconfirmed`,
 `index_mismatch`, `malformed_reply`, `missing_token`, and `timed_out`.
 Unavailable and unknown slots are **not confirmed empty**. `confirmed_count` is

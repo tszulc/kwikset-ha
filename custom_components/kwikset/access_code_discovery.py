@@ -22,6 +22,9 @@ def decode_access_code_slot(raw: str, index: int) -> dict[str, Any]:
         return {**result, "status": "unrecognized_reply"}
     name_offset = 8 + (frame[5] + 1) // 2
     result["status"] = "unrecognized_reply"
+    # The observed optional tag 01 contains four opaque bytes before the name.
+    if frame[name_offset : name_offset + 2] == b"\x01\x04":
+        name_offset += 6
     if (
         len(frame) >= name_offset + 2
         and frame[name_offset] == 0x02
