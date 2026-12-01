@@ -162,7 +162,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         # Access code tracking
         self._access_code_store: Store | None = access_code_store
-        self._access_code_store_data: dict[str, dict[str, Any]] = access_code_data or {}
+        self._access_code_store_data: dict[str, dict[str, Any]] = (
+            access_code_data if access_code_data is not None else {}
+        )
         self._device_reported_slots: dict[int, AccessCodeSlotData] = {}
         self._first_refresh_done: bool = False
         self._preserve_door_status: bool = False
