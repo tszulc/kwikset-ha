@@ -606,6 +606,29 @@ These snapshots contain device-info responses, not a WebSocket event capture.
 Review diagnostics before sharing, since previously unknown API fields may contain
 personal information.
 
+### Cloud device and home diagnostics
+
+These on-demand GET actions return the cloud JSON unchanged. They do not update
+sensors, change lock configuration, or start firmware updates. Endpoints were
+identified in the Weiser app and still need validation against each lock/account.
+Reload the integration after installing an update to register new actions.
+
+| Action | Target field | GET path (under `/prod_v1/`) |
+| --- | --- | --- |
+| `kwikset.get_device_proof_of_status` | `device_id` | `devices/{id}/proofofstatus` |
+| `kwikset.get_firmware_info` | `device_id` | `devices_v2/{id}/firmware` |
+| `kwikset.get_firmware_update_status` | `device_id` | `devices/{id}/otau/status` |
+| `kwikset.get_automatic_update_settings` | `device_id` | `devices/{id}/otau/settings` |
+| `kwikset.get_product_info` | `device_id` | `devices/{id}/productsku` |
+| `kwikset.get_home_feature_support` | `config_entry_id` | `homes/{id}/feature-flags/support-check` |
+
+Run the actions from **Developer Tools → Actions**. `device_id` is the HA device
+registry ID; `config_entry_id` selects the Kwikset integration entry for a home.
+Failures report an HTTP status or error category without exposing the error body
+or starting account-wide reauthentication. Responses may contain personal or
+sensitive data; redact these values before sharing. Requests use the integration's
+existing API host; live compatibility and response schemas remain unverified.
+
 ### Checking cloud access codes and sync status
 
 Read-only actions query the cloud directly, without modifying the lock or HA's

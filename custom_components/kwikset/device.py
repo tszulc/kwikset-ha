@@ -1305,6 +1305,56 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
+    async def get_device_proof_of_status(self) -> dict[str, Any]:
+        """Read device proof-of-status without changing device state."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/proofofstatus",
+            reauth_on_failure=False,
+        )
+
+    async def get_firmware_info(self) -> dict[str, Any]:
+        """Read firmware information without changing device state."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices_v2/{self.device_id}/firmware",
+            reauth_on_failure=False,
+        )
+
+    async def get_firmware_update_status(self) -> dict[str, Any]:
+        """Read firmware-update status without changing device state."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/otau/status",
+            reauth_on_failure=False,
+        )
+
+    async def get_automatic_update_settings(self) -> dict[str, Any]:
+        """Read automatic-update settings without changing device state."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/otau/settings",
+            reauth_on_failure=False,
+        )
+
+    async def get_product_info(self) -> dict[str, Any]:
+        """Read product/sku information without changing device state."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/productsku",
+            reauth_on_failure=False,
+        )
+
     async def create_access_code(
         self,
         code: str,

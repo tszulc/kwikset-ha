@@ -87,6 +87,12 @@ SERVICE_LIST_ACCESS_CODES: Final = "list_access_codes"
 SERVICE_GET_ACCESS_CODES: Final = "get_access_codes"
 SERVICE_GET_ACCESS_CODE_CRC: Final = "get_access_code_crc"
 SERVICE_GET_ACCESS_CODE_STATUS: Final = "get_access_code_status"
+SERVICE_GET_DEVICE_PROOF_OF_STATUS: Final = "get_device_proof_of_status"
+SERVICE_GET_FIRMWARE_INFO: Final = "get_firmware_info"
+SERVICE_GET_FIRMWARE_UPDATE_STATUS: Final = "get_firmware_update_status"
+SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS: Final = "get_automatic_update_settings"
+SERVICE_GET_PRODUCT_INFO: Final = "get_product_info"
+SERVICE_GET_HOME_FEATURE_SUPPORT: Final = "get_home_feature_support"
 SERVICE_SET_AUTOLOCK: Final = "set_autolock"
 
 # Auto-lock delay options (seconds) — must match aiokwikset.const.AUTOLOCK_DELAY_VALID

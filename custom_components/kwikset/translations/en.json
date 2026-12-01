@@ -357,6 +357,66 @@
                 }
             }
         },
+        "get_device_proof_of_status": {
+            "name": "Get device proof-of-status",
+            "description": "Query device proof-of-status from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Get firmware information",
+            "description": "Query firmware information from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Get firmware-update status",
+            "description": "Query firmware-update status from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Get automatic-update settings",
+            "description": "Query automatic-update settings from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Get product/SKU information",
+            "description": "Query product/sku information from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Get home/device feature support",
+            "description": "Query home/device feature support from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry",
+                    "description": "The Kwikset integration entry for the home."
+                }
+            }
+        },
         "get_access_code_crc": {
             "name": "Get remote access code CRC",
             "description": "Query the overall remote access-code checksum without changing the lock or HA tracking data. Returns the raw cloud response, not a code count.",
@@ -706,6 +766,24 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Device proof-of-status query failed ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Firmware information query failed ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Firmware-update status query failed ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Automatic-update settings query failed ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Product/SKU information query failed ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Home/device feature support query failed ({error_detail})."
         },
         "get_access_code_crc_failed": {
             "message": "Remote access-code CRC query failed ({error_detail})."
