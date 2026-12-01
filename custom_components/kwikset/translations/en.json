@@ -516,6 +516,28 @@
                     "description": "The token returned by the create or edit access code action."
                 }
             }
+        },
+        "discover_access_codes": {
+            "name": "Discover access codes",
+            "description": "Query a small slot range sequentially and return confirmed occupied slots and names. Does not return PINs or update stored codes or sensor counts.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "start_index": {
+                    "name": "First slot",
+                    "description": "First index to query (0–255; default 0)."
+                },
+                "end_index": {
+                    "name": "Last slot",
+                    "description": "Last index, inclusive (0–255; default 7). At most 16 slots per call."
+                },
+                "timeout": {
+                    "name": "Reply timeout",
+                    "description": "Seconds to wait per slot after its HTTP acknowledgement (1–30; default 5)."
+                }
+            }
         }
     },
     "config": {
@@ -868,6 +890,9 @@
         },
         "get_access_code_status_failed": {
             "message": "Access-code sync-status query failed ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Access-code discovery failed ({error_detail})."
         }
     },
     "issues": {
