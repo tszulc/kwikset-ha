@@ -1,0 +1,66 @@
+# Weiser API investigation
+
+The [static APK endpoint inventory](weiser-apk-endpoints.md) preserves the route
+findings without retaining the APK, USB tools, or captured account traffic.
+All existing cloud diagnostic and indexed CRC actions remain available.
+
+## Confirmed behavior
+
+- Indexed GET requests return an operation token, not the access-code record.
+  The matching WebSocket `lockmqresponse` begins with that token. Attach a listener
+  before requesting the data because the reply can arrive before the HTTP ACK.
+- Slot, block-of-8, and block-of-64 replies use commands `1B`, `23`, and `21` and
+  fields `accesscodebyindex`, `accesscodeeight`, and `accesscodesixtyfour`.
+- Slot and block-of-8 URL indexes are uppercase hex; the app sends the block-of-64
+  URL index as a decimal integer. Higher-index block-of-64 behavior is unverified.
+- Overall and block checksums are opaque. Nonzero values and individual set bits
+  do not establish occupied slots. A programming confirmation in the separate
+  single-code CRC field is distinct from the overall checksum.
+- Observed slot frames begin with command, payload length, and index bytes.
+  Supported records have length values 4 or 5 in byte 5. The name follows the
+  packed-code field, optionally after tag `01` with a four-byte opaque value,
+  then tag `02`, a one-byte name length, and UTF-8 name bytes.
+- Short slot frames ending in `FD` can echo zero or the requested index. They
+  are reported as unavailable; the meaning of `FD` is not established.
+- Discovery recognized all six app-created codes in a live Weiser test. This
+  validates the observed layouts, not every firmware, schedule, or code length.
+
+## Integration boundaries
+
+Only explicit discovery validates and persists confirmed slot names/occupancy.
+Stored HA-managed entries take precedence. Unknown and unavailable replies
+preserve last-known entries; app-side deletions may therefore leave stale counts.
+Home shared users are separate from named keypad codes.
+
+The cloud `GET devices/{id}/accesscode` returned HTTP 403 in testing. The app
+declares create/edit/delete routes there, but a compatible list GET was not
+established. Keep the diagnostic action for investigating other devices/accounts.
+
+## Debugging and cleanup
+
+Normal integration debug logs omit full WebSocket payloads and raw code frames.
+Use the existing response-returning actions when raw data is needed, and redact
+before sharing: hex can encode PINs and personal names. Diagnostics are not
+removed just because discovery works.
+
+Temporary APKs, traces, extraction scripts, Android tools, backup checkouts, and
+investigation virtual environments are local artifacts, not runtime dependencies.
+They can be deleted after validation and preservation of these findings.
+
+On the phone, remove only the mitmproxy CA and WireGuard tunnel installed for
+this investigation when no longer needed. Turn off USB debugging and revoke the
+temporary computer authorization if it is no longer needed. These device-side
+steps are separate from installing or merging the integration.
+
+## Cleanup record (2026-12-01)
+
+- Preserved all 142 static route declarations and the protocol findings above.
+- Stopped the temporary ADB server and removed 72 inventoried paths under
+  `/private/tmp`: APK/extraction files, traces, scripts, backup checkouts, tool
+  downloads, virtual environments, and investigation caches.
+- Removed the four local branches for merged PRs #8–#11. The active cleanup
+  branch and `main` remain; remote branches were not deleted.
+- Kept the final validation logs separately. The full suite passed with
+  735 tests and 14 warnings; Mypy passed for the changed source modules.
+- Verified action handlers, schemas, and constants match the base branch.
+  Phone certificates, VPN tunnels, and debugging authorizations were not changed.

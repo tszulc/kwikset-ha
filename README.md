@@ -758,7 +758,8 @@ unchanged.
 
 Discovery returns and stores no discovered PINs or raw frames. Names are personal
 data, saved locally and exposed in sensor attributes; redact them before sharing. Existing
-integration debug logs and raw CRC actions may still include sensitive frames.
+raw CRC actions can include sensitive frames; normal integration debug logs omit
+raw WebSocket/code payloads. Library debug logging may still expose raw data.
 Block checksums are not used to infer occupancy. Compare discovery with your
 app before relying on its count; other firmware layouts remain unverified.
 
@@ -820,6 +821,10 @@ HTTP 403 does not by itself establish that your account password is incorrect;
 these diagnostic queries do not start account-wide reauthentication.
 Reload the integration after installing this update to register the new actions.
 
+Investigation notes and the preserved static route catalog are available in
+[Weiser API investigation](docs/weiser-api-investigation.md). All diagnostic
+actions remain available for further debugging.
+
 ### Debug Logging
 
 Enable debug logging to troubleshoot issues:
@@ -830,7 +835,7 @@ logger:
   default: info
   logs:
     custom_components.kwikset: debug
-    aiokwikset: debug
+    aiokwikset: warning
 ```
 
 ### Getting Help
