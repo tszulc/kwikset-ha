@@ -1,5 +1,6 @@
 """Opaque CRC diagnostics never create occupied slots or replace known slots."""
 
+import logging
 from unittest.mock import MagicMock
 
 import pytest
@@ -8,6 +9,7 @@ from homeassistant.core import HomeAssistant
 from custom_components.kwikset.device import AccessCodeSlotData
 
 from .conftest import MOCK_DEVICE_ID
+from .test_access_code_discovery import _frame
 from .test_services import _setup_entry_with_device
 
 
@@ -42,3 +44,30 @@ async def test_structured_slot_data_still_merges(
         {"deviceid": MOCK_DEVICE_ID, "accesscodebyindex": '{"5": true}'}
     )
     assert coordinator.occupied_slots == [4, 5]
+
+
+async def test_debug_logging_omits_raw_payloads(
+    hass: HomeAssistant, mock_api: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    _, coordinator = await _setup_entry_with_device(hass, mock_api)
+    caplog.set_level(logging.DEBUG, logger="custom_components.kwikset")
+    raw = _frame(4, "Private synthetic name")
+    marker = "private-payload-marker"
+    callback = mock_api.subscriptions.set_callback.call_args.args[0]
+    callback("onManageDevice", {"email": marker, "lockmqresponse": raw})
+    callback(
+        "onManageDevice",
+        {
+            "deviceid": MOCK_DEVICE_ID,
+            "email": marker,
+            "accesscodebyindex": raw,
+            "lockmqresponse": f"request-id,{raw},1B",
+        },
+    )
+    coordinator._parse_access_code_by_index(raw)
+    coordinator._handle_lock_mq_response(marker)
+    coordinator._handle_single_access_code_crc(marker)
+    assert raw not in caplog.text
+    assert marker not in caplog.text
+    assert "Private synthetic name" not in caplog.text
+    assert "Real-time event for device" in caplog.text

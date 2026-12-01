@@ -390,7 +390,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         # Parse access code slot data from device info
         self._device_reported_slots = self._discover_device_slots(info)
-        self._log_access_code_fields(info)
 
         # Determine door_status from API response
         door_status = info.get(_KEY_DOOR_STATUS, "Unknown")
@@ -792,17 +791,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Parse accesscodebyindex field for per-slot data.
 
         Format is unknown — try JSON object, JSON array, and CSV.
-        Log the raw value at debug level to help reverse-engineer the format.
         """
         if not raw:
             return {}
-
-        LOGGER.debug(
-            "accesscodebyindex raw value for %s (type=%s): %r",
-            self.device_id,
-            type(raw).__name__,
-            raw,
-        )
 
         # Attempt 1: JSON object {"0": {...}, "1": {...}}
         if isinstance(raw, dict):
@@ -822,9 +813,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
             # Attempt 3: CSV — log and skip for now
             LOGGER.debug(
-                "Could not parse accesscodebyindex as JSON for %s: %r",
+                "Could not parse accesscodebyindex as JSON for %s",
                 self.device_id,
-                raw[:200],
             )
 
         return {}
@@ -875,29 +865,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         return slots
 
-    def _log_access_code_fields(self, info: dict[str, Any]) -> None:
-        """Log raw access code fields for debugging (on value change only)."""
-        fields = [
-            _KEY_ACCESS_CODE_CRC,
-            _KEY_ACCESS_CODE_64,
-            _KEY_ACCESS_CODE_8,
-            _KEY_ACCESS_CODE_BY_INDEX,
-        ]
-        for ac_field in fields:
-            value = info.get(ac_field)
-            if value is not None:
-                cache_key = f"_last_{ac_field}"
-                last_value = getattr(self, cache_key, None)
-                if value != last_value:
-                    LOGGER.debug(
-                        "Access code field '%s' for %s (type=%s): %r",
-                        ac_field,
-                        self.device_id,
-                        type(value).__name__,
-                        str(value)[:500],
-                    )
-                    setattr(self, cache_key, value)
-
     # -------------------------------------------------------------------------
     # Access Code Websocket Handlers
     # -------------------------------------------------------------------------
@@ -911,9 +878,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             parsed = parse_lock_mq_response(raw)
         except Exception:
             LOGGER.debug(
-                "Could not parse lockmqresponse for %s: %r",
+                "Could not parse lockmqresponse for %s",
                 self.device_id,
-                raw,
             )
             return
 
@@ -960,17 +926,15 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             parsed = parse_single_access_code_crc(raw)
         except Exception:
             LOGGER.debug(
-                "Could not parse singleAccessCodeCrc for %s: %r",
+                "Could not parse singleAccessCodeCrc for %s",
                 self.device_id,
-                raw,
             )
             return
 
         LOGGER.debug(
-            "Single access code CRC for %s: slot=%s crc_token=%s",
+            "Single access code CRC for %s: slot=%s",
             self.device_id,
             parsed.slot_index,
-            parsed.crc_token,
         )
 
         if parsed.slot_index is not None:
