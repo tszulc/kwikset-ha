@@ -1282,6 +1282,166 @@ class TestCloudAccessCodeQueries:
         mock_api.device.get_access_code_status.assert_not_called()
 
 
+CLOUD_DIAGNOSTIC_QUERIES = [
+    pytest.param(
+        "get_device_proof_of_status",
+        "devices/device_123/proofofstatus",
+        "device_id",
+        id="get_device_proof_of_status",
+    ),
+]
+
+
+@pytest.mark.parametrize(("service", "path", "target_field"), CLOUD_DIAGNOSTIC_QUERIES)
+class TestCloudDiagnostics:
+    """Cloud diagnostics preserve vendor responses and local state."""
+
+    @pytest.mark.parametrize(
+        "response",
+        [{}, {"data": []}, {"data": [{"vendor_field": "value"}], "other": 7}],
+    )
+    async def test_raw_response_and_local_state(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        service: str,
+        path: str,
+        target_field: str,
+        response: dict,
+    ) -> None:
+        device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        entry = coordinator.config_entry
+        target = device_id if target_field == "device_id" else entry.entry_id
+        await coordinator.async_track_access_code(
+            slot=1, name="Existing code", code="1234", schedule_type="all_day"
+        )
+        original_data = deepcopy(coordinator.data)
+        original_codes = deepcopy(coordinator.access_codes)
+        original_users = deepcopy(entry.runtime_data.home_users)
+        mock_api._request = AsyncMock(return_value=response)
+        assert hass.services.has_service(DOMAIN, service)
+
+        result = await hass.services.async_call(
+            DOMAIN,
+            service,
+            {target_field: target},
+            blocking=True,
+            return_response=True,
+        )
+
+        assert result == response
+        mock_api._request.assert_awaited_once_with(
+            "get",
+            "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/" + path,
+        )
+        assert coordinator.data == original_data
+        assert coordinator.access_codes == original_codes
+        assert entry.runtime_data.home_users == original_users
+        mock_api.device.create_access_code.assert_not_called()
+        mock_api.device.edit_access_code.assert_not_called()
+        mock_api.device.delete_access_code.assert_not_called()
+
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert not hass.services.has_service(DOMAIN, service)
+
+    @pytest.mark.parametrize("status", [401, 403, 404])
+    async def test_http_errors_without_reauthentication(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        service: str,
+        path: str,
+        target_field: str,
+        status: int,
+    ) -> None:
+        device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        target = (
+            device_id
+            if target_field == "device_id"
+            else coordinator.config_entry.entry_id
+        )
+        monkeypatch.setattr("custom_components.kwikset.device.RETRY_DELAY_SECONDS", 0)
+        http_error = ClientResponseError(
+            MagicMock(real_url="https://example.invalid/private-id"),
+            (),
+            status=status,
+            message="private response body",
+        )
+        error = (
+            Unauthenticated("private credentials")
+            if status in (401, 403)
+            else RequestError("private URL")
+        )
+        error.__cause__ = http_error
+        mock_api._request = AsyncMock(side_effect=error)
+
+        with (
+            patch.object(coordinator, "_raise_auth_failed") as auth_failure,
+            pytest.raises(HomeAssistantError) as exc_info,
+        ):
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                {target_field: target},
+                blocking=True,
+                return_response=True,
+            )
+
+        assert exc_info.value.translation_key == service + "_failed"
+        assert exc_info.value.translation_placeholders == {
+            "error_detail": f"HTTP {status}"
+        }
+        auth_failure.assert_not_called()
+
+    async def test_unexpected_error_without_secrets(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        service: str,
+        path: str,
+        target_field: str,
+    ) -> None:
+        device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        target = (
+            device_id
+            if target_field == "device_id"
+            else coordinator.config_entry.entry_id
+        )
+        mock_api._request = AsyncMock(side_effect=ValueError("private response"))
+        with pytest.raises(HomeAssistantError) as exc_info:
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                {target_field: target},
+                blocking=True,
+                return_response=True,
+            )
+        assert exc_info.value.translation_key == service + "_failed"
+        assert exc_info.value.translation_placeholders == {"error_detail": "ValueError"}
+
+    async def test_unknown_target_does_not_request_cloud(
+        self,
+        hass: HomeAssistant,
+        mock_api: MagicMock,
+        service: str,
+        path: str,
+        target_field: str,
+    ) -> None:
+        await _setup_entry_with_device(hass, mock_api)
+        mock_api._request = AsyncMock()
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN,
+                service,
+                {target_field: "missing-target"},
+                blocking=True,
+                return_response=True,
+            )
+        mock_api._request.assert_not_awaited()
+
+
 class TestListAccessCodes:
     """Tests for the list_access_codes service."""
 

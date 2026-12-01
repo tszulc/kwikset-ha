@@ -1,3 +1,11 @@
+get_device_proof_of_status:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+
 get_access_code_crc:
   fields:
     device_id:

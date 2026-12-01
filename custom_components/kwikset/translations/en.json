@@ -357,6 +357,16 @@
                 }
             }
         },
+        "get_device_proof_of_status": {
+            "name": "Get device proof-of-status",
+            "description": "Query device proof-of-status from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
         "get_access_code_crc": {
             "name": "Get remote access code CRC",
             "description": "Query the overall remote access-code checksum without changing the lock or HA tracking data. Returns the raw cloud response, not a code count.",
@@ -706,6 +716,9 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Device proof-of-status query failed ({error_detail})."
         },
         "get_access_code_crc_failed": {
             "message": "Remote access-code CRC query failed ({error_detail})."
