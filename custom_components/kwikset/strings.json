@@ -407,6 +407,16 @@
                 }
             }
         },
+        "get_home_feature_support": {
+            "name": "Get home/device feature support",
+            "description": "Query home/device feature support from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry",
+                    "description": "The Kwikset integration entry for the home."
+                }
+            }
+        },
         "get_access_code_crc": {
             "name": "Get remote access code CRC",
             "description": "Query the overall remote access-code checksum without changing the lock or HA tracking data. Returns the raw cloud response, not a code count.",
@@ -771,6 +781,9 @@
         },
         "get_product_info_failed": {
             "message": "Product/SKU information query failed ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Home/device feature support query failed ({error_detail})."
         },
         "get_access_code_crc_failed": {
             "message": "Remote access-code CRC query failed ({error_detail})."

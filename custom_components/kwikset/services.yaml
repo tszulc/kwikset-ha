@@ -1,3 +1,11 @@
+get_home_feature_support:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+
 get_product_info:
   fields:
     device_id:

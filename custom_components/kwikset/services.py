@@ -29,6 +29,7 @@ from aiohttp import ClientResponseError
 from aiokwikset.access_code import AccessCodeSchedule
 from aiokwikset.access_code import DayOfWeek
 from aiokwikset.access_code import ScheduleType
+from aiokwikset.const import API_BASE_URL
 from homeassistant.core import HomeAssistant
 from homeassistant.core import ServiceCall
 from homeassistant.core import ServiceResponse
@@ -62,6 +63,7 @@ from .const import SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
 from .const import SERVICE_GET_FIRMWARE_INFO
 from .const import SERVICE_GET_FIRMWARE_UPDATE_STATUS
+from .const import SERVICE_GET_HOME_FEATURE_SUPPORT
 from .const import SERVICE_GET_PRODUCT_INFO
 from .const import SERVICE_INVITE_USER
 from .const import SERVICE_LIST_ACCESS_CODES
@@ -978,6 +980,28 @@ async def async_handle_get_product_info(
         ) from err
 
 
+async def async_handle_get_home_feature_support(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return the raw cloud response for home/device feature support."""
+    entry = _resolve_config_entry(hass, call.data["config_entry_id"])
+    try:
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await entry.runtime_data.client._request(
+            "get",
+            f"{API_BASE_URL}/prod_v1/homes/{entry.data[CONF_HOME_ID]}"
+            "/feature-flags/support-check",
+        )
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_home_feature_support_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
+        ) from err
+
+
 # =============================================================================
 # Home User Management Handlers
 # =============================================================================
@@ -1175,6 +1199,12 @@ async def async_handle_set_autolock(
 # =============================================================================
 
 _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
+    (
+        SERVICE_GET_HOME_FEATURE_SUPPORT,
+        SERVICE_LIST_USERS_SCHEMA,
+        async_handle_get_home_feature_support,
+        SupportsResponse.ONLY,
+    ),
     (
         SERVICE_GET_PRODUCT_INFO,
         SERVICE_LIST_ACCESS_CODES_SCHEMA,

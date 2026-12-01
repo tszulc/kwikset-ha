@@ -620,6 +620,7 @@ Reload the integration after installing an update to register new actions.
 | `kwikset.get_firmware_update_status` | `device_id` | `devices/{id}/otau/status` |
 | `kwikset.get_automatic_update_settings` | `device_id` | `devices/{id}/otau/settings` |
 | `kwikset.get_product_info` | `device_id` | `devices/{id}/productsku` |
+| `kwikset.get_home_feature_support` | `config_entry_id` | `homes/{id}/feature-flags/support-check` |
 
 Run the actions from **Developer Tools → Actions**. `device_id` is the HA device
 registry ID; `config_entry_id` selects the Kwikset integration entry for a home.

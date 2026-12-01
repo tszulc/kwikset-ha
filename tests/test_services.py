@@ -1283,10 +1283,36 @@ class TestCloudAccessCodeQueries:
 
 
 CLOUD_DIAGNOSTIC_QUERIES = [
-    pytest.param("get_product_info", "devices/device_123/productsku", "device_id", id="get_product_info"),
-    pytest.param("get_automatic_update_settings", "devices/device_123/otau/settings", "device_id", id="get_automatic_update_settings"),
-    pytest.param("get_firmware_update_status", "devices/device_123/otau/status", "device_id", id="get_firmware_update_status"),
-    pytest.param("get_firmware_info", "devices_v2/device_123/firmware", "device_id", id="get_firmware_info"),
+    pytest.param(
+        "get_home_feature_support",
+        "homes/home_001/feature-flags/support-check",
+        "config_entry_id",
+        id="get_home_feature_support",
+    ),
+    pytest.param(
+        "get_product_info",
+        "devices/device_123/productsku",
+        "device_id",
+        id="get_product_info",
+    ),
+    pytest.param(
+        "get_automatic_update_settings",
+        "devices/device_123/otau/settings",
+        "device_id",
+        id="get_automatic_update_settings",
+    ),
+    pytest.param(
+        "get_firmware_update_status",
+        "devices/device_123/otau/status",
+        "device_id",
+        id="get_firmware_update_status",
+    ),
+    pytest.param(
+        "get_firmware_info",
+        "devices_v2/device_123/firmware",
+        "device_id",
+        id="get_firmware_info",
+    ),
     pytest.param(
         "get_device_proof_of_status",
         "devices/device_123/proofofstatus",
@@ -1308,6 +1334,7 @@ class TestCloudDiagnostics:
         self,
         hass: HomeAssistant,
         mock_api: MagicMock,
+        *,
         service: str,
         path: str,
         target_field: str,
@@ -1355,6 +1382,7 @@ class TestCloudDiagnostics:
         hass: HomeAssistant,
         mock_api: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
+        *,
         service: str,
         path: str,
         target_field: str,
@@ -1403,6 +1431,7 @@ class TestCloudDiagnostics:
         self,
         hass: HomeAssistant,
         mock_api: MagicMock,
+        *,
         service: str,
         path: str,
         target_field: str,
@@ -1429,6 +1458,7 @@ class TestCloudDiagnostics:
         self,
         hass: HomeAssistant,
         mock_api: MagicMock,
+        *,
         service: str,
         path: str,
         target_field: str,
