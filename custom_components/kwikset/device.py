@@ -31,6 +31,7 @@ from aiokwikset import AccessCodeSchedule  # type: ignore[attr-defined]
 from aiokwikset import MqttCommandType  # type: ignore[attr-defined]
 from aiokwikset import parse_lock_mq_response  # type: ignore[attr-defined]
 from aiokwikset import parse_single_access_code_crc  # type: ignore[attr-defined]
+from aiokwikset.const import API_BASE_URL
 from aiokwikset.errors import ConnectionError as KwiksetConnectionError
 from aiokwikset.errors import RequestError
 from aiokwikset.errors import TokenExpiredError
@@ -1291,6 +1292,16 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             self.api_client.device.get_access_code_status,
             self.device_id,
             token,
+            reauth_on_failure=False,
+        )
+
+    async def get_access_code_crc(self) -> dict[str, Any]:
+        """Read the overall remote CRC response without changing tracked codes."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/remoteaccesscode",
             reauth_on_failure=False,
         )
 

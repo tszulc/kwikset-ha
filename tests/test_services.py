@@ -33,6 +33,7 @@ from custom_components.kwikset.const import SERVICE_DELETE_USER
 from custom_components.kwikset.const import SERVICE_DISABLE_ACCESS_CODE
 from custom_components.kwikset.const import SERVICE_EDIT_ACCESS_CODE
 from custom_components.kwikset.const import SERVICE_ENABLE_ACCESS_CODE
+from custom_components.kwikset.const import SERVICE_GET_ACCESS_CODE_CRC
 from custom_components.kwikset.const import SERVICE_GET_ACCESS_CODE_STATUS
 from custom_components.kwikset.const import SERVICE_GET_ACCESS_CODES
 from custom_components.kwikset.const import SERVICE_INVITE_USER
@@ -120,6 +121,7 @@ class TestServiceRegistration:
         assert hass.services.has_service(DOMAIN, SERVICE_DELETE_ALL_ACCESS_CODES)
         assert hass.services.has_service(DOMAIN, SERVICE_LIST_ACCESS_CODES)
         assert hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODES)
+        assert hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODE_CRC)
         assert hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODE_STATUS)
         assert hass.services.has_service(DOMAIN, SERVICE_INVITE_USER)
         assert hass.services.has_service(DOMAIN, SERVICE_UPDATE_USER)
@@ -162,6 +164,7 @@ class TestServiceRegistration:
         # Services should be gone since no entries left
         assert not hass.services.has_service(DOMAIN, SERVICE_CREATE_ACCESS_CODE)
         assert not hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODES)
+        assert not hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODE_CRC)
         assert not hass.services.has_service(DOMAIN, SERVICE_GET_ACCESS_CODE_STATUS)
 
 
@@ -1044,6 +1047,43 @@ class TestAccessCodeDeletionSafety:
 class TestCloudAccessCodeQueries:
     """Read-only queries must report cloud data independently of HA tracking."""
 
+    @pytest.mark.parametrize(
+        "response",
+        [
+            {"data": []},
+            {"data": [{"accesscode": "opaque-crc"}], "vendor_field": 1},
+        ],
+    )
+    async def test_get_overall_remote_crc(
+        self, hass: HomeAssistant, mock_api: MagicMock, response: dict
+    ) -> None:
+        ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        await coordinator.async_track_access_code(
+            slot=0, name="HA code", code="1234", schedule_type="all_day"
+        )
+        original_data = deepcopy(coordinator.data)
+        original_codes = deepcopy(coordinator.access_codes)
+        mock_api._request = AsyncMock(return_value=response)
+
+        result = await hass.services.async_call(
+            DOMAIN,
+            SERVICE_GET_ACCESS_CODE_CRC,
+            {"device_id": ha_device_id},
+            blocking=True,
+            return_response=True,
+        )
+
+        assert result == response
+        mock_api._request.assert_awaited_once_with(
+            "get",
+            f"https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/devices/{MOCK_DEVICE_ID}/remoteaccesscode",
+        )
+        assert coordinator.data == original_data
+        assert coordinator.access_codes == original_codes
+        mock_api.device.create_access_code.assert_not_called()
+        mock_api.device.edit_access_code.assert_not_called()
+        mock_api.device.delete_access_code.assert_not_called()
+
     def test_error_category_uses_underlying_cause_without_message(self) -> None:
         error = HomeAssistantError("private wrapper message")
         error.__cause__ = TimeoutError("private request URL")
@@ -1108,6 +1148,12 @@ class TestCloudAccessCodeQueries:
         ("service", "method", "fields", "error_key"),
         [
             (
+                SERVICE_GET_ACCESS_CODE_CRC,
+                "_request",
+                {},
+                "get_access_code_crc_failed",
+            ),
+            (
                 SERVICE_GET_ACCESS_CODES,
                 "get_access_codes",
                 {},
@@ -1133,7 +1179,9 @@ class TestCloudAccessCodeQueries:
     ) -> None:
         ha_device_id, _coordinator = await _setup_entry_with_device(hass, mock_api)
         setattr(
-            mock_api.device, method, AsyncMock(side_effect=ValueError("Bad response"))
+            mock_api if method == "_request" else mock_api.device,
+            method,
+            AsyncMock(side_effect=ValueError("Bad response")),
         )
 
         with pytest.raises(HomeAssistantError) as exc_info:
@@ -1152,6 +1200,7 @@ class TestCloudAccessCodeQueries:
     @pytest.mark.parametrize(
         ("service", "method", "fields"),
         [
+            (SERVICE_GET_ACCESS_CODE_CRC, "_request", {}),
             (SERVICE_GET_ACCESS_CODES, "get_access_codes", {}),
             (
                 SERVICE_GET_ACCESS_CODE_STATUS,
@@ -1185,7 +1234,11 @@ class TestCloudAccessCodeQueries:
             else RequestError("private request URL")
         )
         error.__cause__ = http_error
-        setattr(mock_api.device, method, AsyncMock(side_effect=error))
+        setattr(
+            mock_api if method == "_request" else mock_api.device,
+            method,
+            AsyncMock(side_effect=error),
+        )
 
         with (
             patch.object(coordinator, "_raise_auth_failed") as auth_failure,

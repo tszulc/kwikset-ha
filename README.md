@@ -608,10 +608,29 @@ personal information.
 
 ### Checking cloud access codes and sync status
 
-Two read-only actions query the cloud directly, without modifying the lock or HA's
+Read-only actions query the cloud directly, without modifying the lock or HA's
 stored access-code metadata. Run them from **Developer Tools → Actions** and select
 your Kwikset device. Replace the device ID in these examples with the HA device
 registry ID, not the lock's serial number.
+
+To investigate the overall remote access-code checksum endpoint used by the
+Weiser app:
+
+```yaml
+action: kwikset.get_access_code_crc
+data:
+  device_id: YOUR_HA_DEVICE_ID
+```
+
+This queries `GET /prod_v1/devices/{device_id}/remoteaccesscode` on the same API
+host used by the integration. The cloud JSON response is returned unchanged,
+including empty data and vendor-specific fields. The app expects an `accesscode`
+string inside the `data` list. This is checksum/synchronization data, **not a code
+count or a list of PINs**. The action does not update sensors or tracked codes.
+The endpoint still needs validation against your lock; an HTTP error is reported
+without starting account-wide reauthentication. Reload the integration after
+installing the change to register the action. Redact personal information and
+sensitive values before sharing the response.
 
 ```yaml
 action: kwikset.get_access_codes

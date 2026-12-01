@@ -1,3 +1,11 @@
+get_access_code_crc:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+
 get_access_codes:
   fields:
     device_id:

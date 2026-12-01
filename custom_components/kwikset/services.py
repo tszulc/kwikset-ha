@@ -55,6 +55,7 @@ from .const import SERVICE_DELETE_USER
 from .const import SERVICE_DISABLE_ACCESS_CODE
 from .const import SERVICE_EDIT_ACCESS_CODE
 from .const import SERVICE_ENABLE_ACCESS_CODE
+from .const import SERVICE_GET_ACCESS_CODE_CRC
 from .const import SERVICE_GET_ACCESS_CODE_STATUS
 from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_INVITE_USER
@@ -870,6 +871,23 @@ async def async_handle_get_access_code_status(
         ) from err
 
 
+async def async_handle_get_access_code_crc(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return the unmodified overall remote access-code CRC response."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        return await coordinator.get_access_code_crc()
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_access_code_crc_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
+        ) from err
+
+
 # =============================================================================
 # Home User Management Handlers
 # =============================================================================
@@ -1071,6 +1089,12 @@ _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
         SERVICE_GET_ACCESS_CODES,
         SERVICE_LIST_ACCESS_CODES_SCHEMA,
         async_handle_get_access_codes,
+        SupportsResponse.ONLY,
+    ),
+    (
+        SERVICE_GET_ACCESS_CODE_CRC,
+        SERVICE_LIST_ACCESS_CODES_SCHEMA,
+        async_handle_get_access_code_crc,
         SupportsResponse.ONLY,
     ),
     (
