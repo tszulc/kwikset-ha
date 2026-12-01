@@ -726,13 +726,36 @@ class TestDisableEnableAccessCode:
 class TestDeleteAccessCode:
     """Tests for kwikset.delete_access_code and kwikset.delete_all_access_codes."""
 
+    async def test_delete_only_ha_code_with_unknown_app_codes(
+        self, hass: HomeAssistant, mock_api: MagicMock
+    ) -> None:
+        """An incomplete local list must not prevent deleting an explicit slot."""
+        ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        await coordinator.async_track_access_code(
+            slot=3, name="HA test code", code="1234", schedule_type="all_day"
+        )
+        assert coordinator.total_access_codes == 1
+        mock_api.device.delete_access_code = AsyncMock(return_value={})
+        mock_api.device.get_access_codes = AsyncMock(side_effect=RequestError("HTTP 403"))
+
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_DELETE_ACCESS_CODE,
+            {"device_id": ha_device_id, "slot": 3},
+            blocking=True,
+        )
+
+        mock_api.device.delete_access_code.assert_awaited_once_with(MOCK_DEVICE_ID, 3)
+        mock_api.device.get_access_codes.assert_not_awaited()
+        assert 3 not in coordinator.access_codes
+
     async def test_delete_by_slot(
         self, hass: HomeAssistant, mock_api: MagicMock
     ) -> None:
         """Test deleting a specific access code by slot."""
         ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
 
-        # Track 2 codes so minimum-1 rule allows deletion
+        # Track two codes to verify deletion targets only the selected slot.
         await coordinator.async_track_access_code(
             slot=3, name="Code A", code="1234", schedule_type="all_day"
         )
@@ -776,7 +799,7 @@ class TestDeleteAccessCode:
         """Test HomeAssistantError on API failure."""
         ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
 
-        # Track 2 codes so minimum-1 rule allows the delete attempt
+        # Track two codes before simulating a failed deletion.
         await coordinator.async_track_access_code(
             slot=3, name="Code A", code="1234", schedule_type="all_day"
         )
@@ -837,22 +860,25 @@ class TestDeleteAccessCode:
 
 
 # =============================================================================
-# Minimum Code Enforcement Tests
+# Access Code Deletion Safety Tests
 # =============================================================================
 
 
-class TestMinimumCodeEnforcement:
-    """Tests for minimum access code enforcement (at least 1 code per device)."""
+class TestAccessCodeDeletionSafety:
+    """Single-slot deletes use cloud validation; bulk deletion stays blocked."""
 
-    async def test_delete_last_code_blocked(
+    async def test_delete_only_known_code_api_error_keeps_metadata(
         self, hass: HomeAssistant, mock_api: MagicMock
     ) -> None:
-        """Test deleting the last access code is blocked."""
+        """A rejected cloud delete must leave the tracked code intact."""
         ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
 
         # Track exactly 1 code
         await coordinator.async_track_access_code(
             slot=1, name="Only Code", code="1234", schedule_type="all_day"
+        )
+        mock_api.device.delete_access_code = AsyncMock(
+            side_effect=RequestError("Delete rejected")
         )
 
         with pytest.raises(HomeAssistantError) as exc_info:
@@ -863,23 +889,26 @@ class TestMinimumCodeEnforcement:
                 blocking=True,
             )
 
-        assert exc_info.value.translation_key == "cannot_delete_last_access_code"
+        assert exc_info.value.translation_key == "api_error"
+        mock_api.device.delete_access_code.assert_awaited_with(MOCK_DEVICE_ID, 1)
+        assert 1 in coordinator.access_codes
 
-    async def test_delete_with_zero_codes_blocked(
+    async def test_delete_with_no_local_codes_reaches_cloud(
         self, hass: HomeAssistant, mock_api: MagicMock
     ) -> None:
-        """Test deleting when 0 codes exist is blocked."""
-        ha_device_id, _coordinator = await _setup_entry_with_device(hass, mock_api)
+        """A code created outside HA can be deleted using its explicit slot."""
+        ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+        assert coordinator.total_access_codes == 0
+        mock_api.device.delete_access_code = AsyncMock(return_value={})
 
-        with pytest.raises(HomeAssistantError) as exc_info:
-            await hass.services.async_call(
-                DOMAIN,
-                SERVICE_DELETE_ACCESS_CODE,
-                {"device_id": ha_device_id, "slot": 1},
-                blocking=True,
-            )
+        await hass.services.async_call(
+            DOMAIN,
+            SERVICE_DELETE_ACCESS_CODE,
+            {"device_id": ha_device_id, "slot": 1},
+            blocking=True,
+        )
 
-        assert exc_info.value.translation_key == "cannot_delete_last_access_code"
+        mock_api.device.delete_access_code.assert_awaited_once_with(MOCK_DEVICE_ID, 1)
 
     async def test_delete_when_multiple_codes_allowed(
         self, hass: HomeAssistant, mock_api: MagicMock
@@ -1308,7 +1337,7 @@ class TestListAccessCodes:
         """Test deleting a code and verifying it's gone from list."""
         ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
 
-        # Track 2 codes so minimum-1 rule allows deletion of one
+        # Track two codes to verify only the deleted code disappears from the list.
         await coordinator.async_track_access_code(
             slot=2, name="Temp", code="4321", schedule_type="all_day"
         )

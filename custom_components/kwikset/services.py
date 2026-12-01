@@ -745,13 +745,7 @@ async def async_handle_delete_access_code(
 
     slot = data["slot"]
 
-    # Enforce minimum 1 access code per device
-    if coordinator.total_access_codes <= 1:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="cannot_delete_last_access_code",
-        )
-
+    # The local count can omit app-created codes; let the cloud validate deletion.
     try:
         await coordinator.delete_access_code(slot=slot)
     except HomeAssistantError:
