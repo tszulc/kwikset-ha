@@ -377,6 +377,16 @@
                 }
             }
         },
+        "get_firmware_update_status": {
+            "name": "Get firmware-update status",
+            "description": "Query firmware-update status from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
         "get_access_code_crc": {
             "name": "Get remote access code CRC",
             "description": "Query the overall remote access-code checksum without changing the lock or HA tracking data. Returns the raw cloud response, not a code count.",
@@ -732,6 +742,9 @@
         },
         "get_firmware_info_failed": {
             "message": "Firmware information query failed ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Firmware-update status query failed ({error_detail})."
         },
         "get_access_code_crc_failed": {
             "message": "Remote access-code CRC query failed ({error_detail})."

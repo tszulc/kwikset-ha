@@ -1325,6 +1325,16 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
+    async def get_firmware_update_status(self) -> dict[str, Any]:
+        """Read firmware-update status without changing device state."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/otau/status",
+            reauth_on_failure=False,
+        )
+
     async def create_access_code(
         self,
         code: str,

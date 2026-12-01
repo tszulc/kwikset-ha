@@ -60,6 +60,7 @@ from .const import SERVICE_GET_ACCESS_CODE_STATUS
 from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
 from .const import SERVICE_GET_FIRMWARE_INFO
+from .const import SERVICE_GET_FIRMWARE_UPDATE_STATUS
 from .const import SERVICE_INVITE_USER
 from .const import SERVICE_LIST_ACCESS_CODES
 from .const import SERVICE_LIST_USERS
@@ -924,6 +925,23 @@ async def async_handle_get_firmware_info(
         ) from err
 
 
+async def async_handle_get_firmware_update_status(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return the raw cloud response for firmware-update status."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        return await coordinator.get_firmware_update_status()
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_firmware_update_status_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
+        ) from err
+
+
 # =============================================================================
 # Home User Management Handlers
 # =============================================================================
@@ -1121,6 +1139,12 @@ async def async_handle_set_autolock(
 # =============================================================================
 
 _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
+    (
+        SERVICE_GET_FIRMWARE_UPDATE_STATUS,
+        SERVICE_LIST_ACCESS_CODES_SCHEMA,
+        async_handle_get_firmware_update_status,
+        SupportsResponse.ONLY,
+    ),
     (
         SERVICE_GET_FIRMWARE_INFO,
         SERVICE_LIST_ACCESS_CODES_SCHEMA,
