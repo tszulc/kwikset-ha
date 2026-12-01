@@ -54,6 +54,7 @@ from .const import SERVICE_DELETE_ACCESS_CODE
 from .const import SERVICE_DELETE_ALL_ACCESS_CODES
 from .const import SERVICE_DELETE_USER
 from .const import SERVICE_DISABLE_ACCESS_CODE
+from .const import SERVICE_DISCOVER_ACCESS_CODES
 from .const import SERVICE_EDIT_ACCESS_CODE
 from .const import SERVICE_ENABLE_ACCESS_CODE
 from .const import SERVICE_GET_ACCESS_CODE_BLOCK8_CRC
@@ -846,6 +847,32 @@ SERVICE_INDEXED_ACCESS_CODE_CRC_SCHEMA = vol.Schema(
 )
 
 
+def _validate_discovery_range(data: dict[str, Any]) -> dict[str, Any]:
+    """Keep explicit scans ordered and limited to sixteen requests."""
+    if not 0 <= data["end_index"] - data["start_index"] < 16:
+        raise vol.Invalid("Select an ascending range of at most 16 slots")
+    return data
+
+
+SERVICE_DISCOVER_ACCESS_CODES_SCHEMA = vol.Schema(
+    vol.All(
+        {
+            vol.Required("device_id"): cv.string,
+            vol.Optional("start_index", default=0): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=255)
+            ),
+            vol.Optional("end_index", default=7): vol.All(
+                vol.Coerce(int), vol.Range(min=0, max=255)
+            ),
+            vol.Optional("timeout", default=5): vol.All(
+                vol.Coerce(float), vol.Range(min=1, max=30)
+            ),
+        },
+        _validate_discovery_range,
+    )
+)
+
+
 def _access_code_query_error_detail(error: Exception) -> str:
     """Expose HTTP status without including request URLs, tokens, or payloads."""
     cause: BaseException | None = error
@@ -904,6 +931,27 @@ async def async_handle_get_access_code_crc(
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="get_access_code_crc_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
+        ) from err
+
+
+async def async_handle_discover_access_codes(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return confirmed slots from an explicitly requested range."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        return await coordinator.async_discover_access_codes(
+            call.data["start_index"],
+            call.data["end_index"],
+            wait_seconds=call.data["timeout"],
+        )
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="discover_access_codes_failed",
             translation_placeholders={
                 "error_detail": _access_code_query_error_detail(err)
             },
@@ -1289,6 +1337,12 @@ async def async_handle_set_autolock(
 # =============================================================================
 
 _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
+    (
+        SERVICE_DISCOVER_ACCESS_CODES,
+        SERVICE_DISCOVER_ACCESS_CODES_SCHEMA,
+        async_handle_discover_access_codes,
+        SupportsResponse.ONLY,
+    ),
     (
         SERVICE_GET_ACCESS_CODE_BLOCK64_CRC,
         SERVICE_INDEXED_ACCESS_CODE_CRC_SCHEMA,

@@ -685,11 +685,13 @@ token from `lockmqresponse`, command, and response field. The result contains:
 | `requested_index` | Numeric index supplied to the action |
 | `returned_index` | Index byte decoded from a valid reply frame, otherwise null |
 | `reply` | Raw CRC field, `lockmqresponse`, and available sync-success/failure fields; otherwise null |
-| `status` | `received`, `index_mismatch`, `timed_out`, `missing_token`, or `malformed_reply` |
+| `status` | `received`, `index_mismatch`, `timed_out`, `missing_token`, `malformed_reply`, or `unavailable` |
 
 A token-matched reply with a different index is returned as `index_mismatch`,
-rather than discarded. This preserves short error responses that may echo zero,
-and block-of-64 index-encoding differences observed in live tests. `received`
+rather than discarded. The observed short slot reply `1B0200FD` is instead
+reported as `unavailable`, with a null `returned_index`: its zero byte does not
+identify the requested slot, and its precise meaning is unverified. Block-of-64
+index-encoding differences are still reported as `index_mismatch`. `received`
 means the reply frame arrived with a matching index, not that a slot is occupied
 or a programming operation succeeded. Inspect the raw sync-success/failure fields
 as well. On timeout or missing token, the acknowledgement is still returned.
@@ -704,6 +706,39 @@ Read-only actions query the cloud directly, without modifying the lock or HA's
 stored access-code metadata. Run them from **Developer Tools → Actions** and select
 your Kwikset device. Replace the device ID in these examples with the HA device
 registry ID, not the lock's serial number.
+
+To discover app-created codes without changing HA's stored codes or count:
+
+```yaml
+action: kwikset.discover_access_codes
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  start_index: 0
+  end_index: 7
+  timeout: 5
+```
+
+This queries each index sequentially, including indexes after unavailable replies.
+The range is inclusive and limited to 16 slots per call; both bounds must be
+between 0 and 255. Defaults are 0 through 7. The timeout applies to each WebSocket
+wait after its HTTP acknowledgement; HTTP requests have their own timeout/retries.
+An active WebSocket connection is required. A cloud request failure fails the
+action; timeouts and other reply outcomes are reported per slot.
+
+The response contains `start_index`, `end_index`, `confirmed_count`, and `slots`.
+Each slot has `requested_index`, `returned_index`, and `status`. Confirmed
+`occupied` slots also include `name`. Only a successful sync with a matching index
+and the observed, valid name layout is counted. Other statuses include
+`unavailable`, `unrecognized_reply`, `sync_failed`, `sync_unconfirmed`,
+`index_mismatch`, `malformed_reply`, `missing_token`, and `timed_out`.
+Unavailable and unknown slots are **not confirmed empty**. `confirmed_count` is
+only a lower bound within the requested range, not the lock's total code count.
+
+Discovery returns no PINs or raw frames and does not persist results or change
+sensor counts. Names are personal data; redact them before sharing. Existing
+integration debug logs and raw CRC actions may still include sensitive frames.
+Block checksums are not used to infer occupancy. Compare discovery with your
+app before relying on its count; other firmware layouts remain unverified.
 
 To investigate the overall remote access-code checksum endpoint used by the
 Weiser app:

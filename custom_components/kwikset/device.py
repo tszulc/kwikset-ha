@@ -44,6 +44,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
+from .access_code_discovery import decode_access_code_slot
 from .const import AUTH_CALL_TIMEOUT_SECONDS
 from .const import DOMAIN
 from .const import HISTORY_FETCH_TIMEOUT_SECONDS
@@ -530,7 +531,12 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             _KEY_ACCESS_CODE_8,
             _KEY_ACCESS_CODE_BY_INDEX,
         ):
-            if event_data.get(ac_field) is not None:
+            # A single diagnostic frame is not a complete slot snapshot.
+            if event_data.get(ac_field) is not None and not (
+                ac_field == _KEY_ACCESS_CODE_BY_INDEX
+                and isinstance(event_data[ac_field], str)
+                and not event_data[ac_field].lstrip().startswith(("{", "["))
+            ):
                 self._device_reported_slots = self._discover_device_slots(event_data)
                 break
 
@@ -1443,6 +1449,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 return {**result, "status": "malformed_reply"}
             if len(frame) < 3 or frame[0] != command or frame[1] != len(frame) - 2:
                 return {**result, "status": "malformed_reply"}
+            if command == 0x1B and frame == bytes.fromhex("1B0200FD"):
+                return {**result, "status": "unavailable"}
             result["returned_index"] = frame[2]
             status = "received" if frame[2] == index else "index_mismatch"
             return {**result, "status": status}
@@ -1450,6 +1458,42 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             self._access_code_reply_listeners.discard(receive)
             if not future.done():
                 future.cancel()
+
+    async def async_discover_access_codes(
+        self, start_index: int, end_index: int, *, wait_seconds: float
+    ) -> dict[str, Any]:
+        """Query a bounded range without changing tracked codes or sensor counts."""
+        slots: list[dict[str, Any]] = []
+        for index in range(start_index, end_index + 1):
+            capture = await self.async_capture_access_code_reply(
+                self.get_access_code_slot_crc,
+                index,
+                field="accesscodebyindex",
+                command=0x1B,
+                wait_seconds=wait_seconds,
+            )
+            slot = {
+                "requested_index": index,
+                "returned_index": capture["returned_index"],
+                "status": capture["status"],
+            }
+            reply = capture["reply"]
+            if reply is not None:
+                if reply.get("issyncsuccess") is False:
+                    slot["status"] = "sync_failed"
+                elif reply.get("issyncsuccess") is not True:
+                    slot["status"] = "sync_unconfirmed"
+                else:
+                    slot.update(
+                        decode_access_code_slot(reply["accesscodebyindex"], index)
+                    )
+            slots.append(slot)
+        return {
+            "start_index": start_index,
+            "end_index": end_index,
+            "confirmed_count": sum(slot["status"] == "occupied" for slot in slots),
+            "slots": slots,
+        }
 
     async def get_access_code_slot_crc(self, index: int) -> dict[str, Any]:
         """Read the raw indexed access-code CRC response."""
