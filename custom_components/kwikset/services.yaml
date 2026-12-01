@@ -13,6 +13,21 @@ get_access_code_block64_crc:
           max: 255
           step: 1
           mode: box
+    wait_for_update:
+      required: false
+      default: false
+      selector:
+        boolean:
+    timeout:
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 30
+          step: 1
+          unit_of_measurement: seconds
+          mode: box
 
 get_access_code_block8_crc:
   fields:
@@ -29,6 +44,21 @@ get_access_code_block8_crc:
           max: 255
           step: 1
           mode: box
+    wait_for_update:
+      required: false
+      default: false
+      selector:
+        boolean:
+    timeout:
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 30
+          step: 1
+          unit_of_measurement: seconds
+          mode: box
 
 get_access_code_slot_crc:
   fields:
@@ -44,6 +74,21 @@ get_access_code_slot_crc:
           min: 0
           max: 255
           step: 1
+          mode: box
+    wait_for_update:
+      required: false
+      default: false
+      selector:
+        boolean:
+    timeout:
+      required: false
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 30
+          step: 1
+          unit_of_measurement: seconds
           mode: box
 
 get_home_feature_support:

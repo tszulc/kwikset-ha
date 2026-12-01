@@ -654,11 +654,51 @@ endpoint indexes, not a first-slot/count range; valid indexes and their meaning
 still need confirmation for each lock. The 0–255 bound is an input guard, not a
 claim that every index is supported by every endpoint.
 
-The response is returned unchanged, including operation tokens, empty data, and
-vendor-specific fields. These actions do not wait for subscription events or
-decode CRCs, and do not update sensors or tracked codes. A returned token may
-require subsequent subscription data; it is not confirmation of an occupied slot.
-`total` is the number of response records, not a verified code count.
+By default, the response is returned unchanged, including operation tokens, empty
+data, and vendor-specific fields. A returned token may require subsequent
+subscription data; it is not confirmation of an occupied slot. `total` is the
+number of response records, not a verified code count.
+
+To capture the follow-up WebSocket reply with the same action:
+
+```yaml
+action: kwikset.get_access_code_block8_crc
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  index: 1
+  wait_for_update: true
+  timeout: 20
+```
+
+`wait_for_update` defaults to false. `timeout` is the reply wait after the HTTP
+acknowledgement, in seconds (1–30, default 20); the HTTP request retains its
+existing timeout/retry handling. An active integration WebSocket connection is
+needed to receive replies.
+
+The capture listener is attached before the GET so replies arriving before the
+HTTP acknowledgement are retained. Matching uses the selected device, operation
+token from `lockmqresponse`, command, and response field. The result contains:
+
+| Field | Meaning |
+| --- | --- |
+| `response` | Original HTTP acknowledgement, unchanged |
+| `requested_index` | Numeric index supplied to the action |
+| `returned_index` | Index byte decoded from a valid reply frame, otherwise null |
+| `reply` | Raw CRC field, `lockmqresponse`, and available sync-success/failure fields; otherwise null |
+| `status` | `received`, `index_mismatch`, `timed_out`, `missing_token`, or `malformed_reply` |
+
+A token-matched reply with a different index is returned as `index_mismatch`,
+rather than discarded. This preserves short error responses that may echo zero,
+and block-of-64 index-encoding differences observed in live tests. `received`
+means the reply frame arrived with a matching index, not that a slot is occupied
+or a programming operation succeeded. Inspect the raw sync-success/failure fields
+as well. On timeout or missing token, the acknowledgement is still returned.
+Listeners are removed after completion, timeout, error, or cancellation.
+
+Capture does not decode occupancy or write tracking data; normal integration
+event handling continues. Reply fields may contain names or PIN data encoded as
+hex. Review and redact before sharing, even though account email and device ID
+are omitted from the captured reply.
 
 Read-only actions query the cloud directly, without modifying the lock or HA's
 stored access-code metadata. Run them from **Developer Tools → Actions** and select

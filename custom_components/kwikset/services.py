@@ -838,6 +838,10 @@ SERVICE_INDEXED_ACCESS_CODE_CRC_SCHEMA = vol.Schema(
     {
         vol.Required("device_id"): cv.string,
         vol.Required("index"): vol.All(vol.Coerce(int), vol.Range(min=0, max=255)),
+        vol.Optional("wait_for_update", default=False): cv.boolean,
+        vol.Optional("timeout", default=20): vol.All(
+            vol.Coerce(float), vol.Range(min=1, max=30)
+        ),
     }
 )
 
@@ -912,6 +916,14 @@ async def async_handle_get_access_code_slot_crc(
     """Return the unmodified indexed access-code CRC response."""
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
+        if call.data["wait_for_update"]:
+            return await coordinator.async_capture_access_code_reply(
+                coordinator.get_access_code_slot_crc,
+                call.data["index"],
+                field="accesscodebyindex",
+                command=0x1B,
+                wait_seconds=call.data["timeout"],
+            )
         return await coordinator.get_access_code_slot_crc(call.data["index"])
     except Exception as err:
         raise HomeAssistantError(
@@ -929,6 +941,14 @@ async def async_handle_get_access_code_block8_crc(
     """Return the unmodified indexed access-code CRC response."""
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
+        if call.data["wait_for_update"]:
+            return await coordinator.async_capture_access_code_reply(
+                coordinator.get_access_code_block8_crc,
+                call.data["index"],
+                field="accesscodeeight",
+                command=0x23,
+                wait_seconds=call.data["timeout"],
+            )
         return await coordinator.get_access_code_block8_crc(call.data["index"])
     except Exception as err:
         raise HomeAssistantError(
@@ -946,6 +966,14 @@ async def async_handle_get_access_code_block64_crc(
     """Return the unmodified indexed access-code CRC response."""
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
+        if call.data["wait_for_update"]:
+            return await coordinator.async_capture_access_code_reply(
+                coordinator.get_access_code_block64_crc,
+                call.data["index"],
+                field="accesscodesixtyfour",
+                command=0x21,
+                wait_seconds=call.data["timeout"],
+            )
         return await coordinator.get_access_code_block64_crc(call.data["index"])
     except Exception as err:
         raise HomeAssistantError(
