@@ -140,7 +140,12 @@ async def test_discovery_correlates_each_slot_and_preserves_state(
     }
     assert "accesscodebyindex" not in str(result)
     assert "lockmqresponse" not in str(result)
-    assert coordinator.access_codes == original_codes
+    assert coordinator.total_access_codes == 8
+    for index, entry in original_codes.items():
+        assert coordinator.access_codes[index] == entry
+    assert coordinator.access_codes[4]["name"] == "Test user"
+    assert coordinator.access_codes[4]["source"] == "device"
+    assert coordinator.access_codes[4]["code"] == ""
     assert coordinator._device_reported_slots == reported_slots
     assert not coordinator._access_code_reply_listeners
 
