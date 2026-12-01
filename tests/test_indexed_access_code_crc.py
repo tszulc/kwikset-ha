@@ -22,6 +22,9 @@ INDEXED_CRC_ACTIONS = [
     pytest.param(
         "get_access_code_block8_crc", "remoteaccesscodeeight", True, id="block8"
     ),
+    pytest.param(
+        "get_access_code_block64_crc", "remoteaccesscodesixtyfour", False, id="block64"
+    ),
 ]
 
 

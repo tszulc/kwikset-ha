@@ -57,6 +57,7 @@ from .const import SERVICE_DISABLE_ACCESS_CODE
 from .const import SERVICE_EDIT_ACCESS_CODE
 from .const import SERVICE_ENABLE_ACCESS_CODE
 from .const import SERVICE_GET_ACCESS_CODE_BLOCK8_CRC
+from .const import SERVICE_GET_ACCESS_CODE_BLOCK64_CRC
 from .const import SERVICE_GET_ACCESS_CODE_CRC
 from .const import SERVICE_GET_ACCESS_CODE_SLOT_CRC
 from .const import SERVICE_GET_ACCESS_CODE_STATUS
@@ -939,6 +940,23 @@ async def async_handle_get_access_code_block8_crc(
         ) from err
 
 
+async def async_handle_get_access_code_block64_crc(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return the unmodified indexed access-code CRC response."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        return await coordinator.get_access_code_block64_crc(call.data["index"])
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_access_code_block64_crc_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
+        ) from err
+
+
 async def async_handle_get_device_proof_of_status(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
@@ -1243,6 +1261,12 @@ async def async_handle_set_autolock(
 # =============================================================================
 
 _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
+    (
+        SERVICE_GET_ACCESS_CODE_BLOCK64_CRC,
+        SERVICE_INDEXED_ACCESS_CODE_CRC_SCHEMA,
+        async_handle_get_access_code_block64_crc,
+        SupportsResponse.ONLY,
+    ),
     (
         SERVICE_GET_ACCESS_CODE_BLOCK8_CRC,
         SERVICE_INDEXED_ACCESS_CODE_CRC_SCHEMA,

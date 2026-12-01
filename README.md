@@ -638,6 +638,7 @@ action. Each requires a lock's HA `device_id` and a numeric `index` (0–255):
 | --- | --- | --- |
 | `kwikset.get_access_code_slot_crc` | `remoteaccesscode/{index}` | Uppercase hex |
 | `kwikset.get_access_code_block8_crc` | `remoteaccesscodeeight/{index}` | Uppercase hex |
+| `kwikset.get_access_code_block64_crc` | `remoteaccesscodesixtyfour/{index}` | Decimal |
 
 ```yaml
 action: kwikset.get_access_code_slot_crc
