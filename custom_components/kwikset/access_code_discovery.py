@@ -17,11 +17,18 @@ def decode_access_code_slot(raw: str, index: int) -> dict[str, Any]:
     result: dict[str, Any] = {"returned_index": frame[2]}
     if frame[2] != index:
         return {**result, "status": "index_mismatch"}
-    # shortcut: support only the observed name tag/layout until more are verified.
+    # shortcut: support the observed length values 4/5 until more are verified.
+    if len(frame) < 12 or frame[5] not in (4, 5):
+        return {**result, "status": "unrecognized_reply"}
+    name_offset = 8 + (frame[5] + 1) // 2
     result["status"] = "unrecognized_reply"
-    if len(frame) >= 12 and frame[10] == 0x02 and frame[11] == len(frame) - 12:
+    if (
+        len(frame) >= name_offset + 2
+        and frame[name_offset] == 0x02
+        and frame[name_offset + 1] == len(frame) - name_offset - 2
+    ):
         try:
-            name = frame[12:].decode("utf-8")
+            name = frame[name_offset + 2 :].decode("utf-8")
         except UnicodeDecodeError:
             pass
         else:
