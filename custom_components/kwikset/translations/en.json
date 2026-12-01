@@ -419,7 +419,7 @@
         },
         "get_access_code_slot_crc": {
             "name": "Get access code slot CRC",
-            "description": "Query the selected access-code CRC index without changing the lock or HA tracking data. Returns the raw cloud response.",
+            "description": "Query the selected access-code CRC index. By default returns raw cloud JSON; optionally wait for the matching WebSocket reply. Does not decode occupancy or change stored codes.",
             "fields": {
                 "device_id": {
                     "name": "Device",
@@ -428,12 +428,20 @@
                 "index": {
                     "name": "Index",
                     "description": "Numeric endpoint index (0-255). The integration formats the URL as required by the app. Valid slot/block indexes depend on the lock."
+                },
+                "wait_for_update": {
+                    "name": "Wait for reply",
+                    "description": "Capture the WebSocket reply matching the request token. Returns a capture result containing the acknowledgement and raw reply."
+                },
+                "timeout": {
+                    "name": "Reply timeout",
+                    "description": "Seconds to wait after the HTTP acknowledgement (1–30; default 20). Used only when Wait for reply is enabled."
                 }
             }
         },
         "get_access_code_block8_crc": {
             "name": "Get access code block-of-8 CRC",
-            "description": "Query the selected access-code CRC index without changing the lock or HA tracking data. Returns the raw cloud response.",
+            "description": "Query the selected access-code CRC index. By default returns raw cloud JSON; optionally wait for the matching WebSocket reply. Does not decode occupancy or change stored codes.",
             "fields": {
                 "device_id": {
                     "name": "Device",
@@ -442,12 +450,20 @@
                 "index": {
                     "name": "Index",
                     "description": "Numeric endpoint index (0-255). The integration formats the URL as required by the app. Valid slot/block indexes depend on the lock."
+                },
+                "wait_for_update": {
+                    "name": "Wait for reply",
+                    "description": "Capture the WebSocket reply matching the request token. Returns a capture result containing the acknowledgement and raw reply."
+                },
+                "timeout": {
+                    "name": "Reply timeout",
+                    "description": "Seconds to wait after the HTTP acknowledgement (1–30; default 20). Used only when Wait for reply is enabled."
                 }
             }
         },
         "get_access_code_block64_crc": {
             "name": "Get access code block-of-64 CRC",
-            "description": "Query the selected access-code CRC index without changing the lock or HA tracking data. Returns the raw cloud response.",
+            "description": "Query the selected access-code CRC index. By default returns raw cloud JSON; optionally wait for the matching WebSocket reply. Does not decode occupancy or change stored codes.",
             "fields": {
                 "device_id": {
                     "name": "Device",
@@ -456,6 +472,14 @@
                 "index": {
                     "name": "Index",
                     "description": "Numeric endpoint index (0-255). The integration formats the URL as required by the app. Valid slot/block indexes depend on the lock."
+                },
+                "wait_for_update": {
+                    "name": "Wait for reply",
+                    "description": "Capture the WebSocket reply matching the request token. Returns a capture result containing the acknowledgement and raw reply."
+                },
+                "timeout": {
+                    "name": "Reply timeout",
+                    "description": "Seconds to wait after the HTTP acknowledgement (1–30; default 20). Used only when Wait for reply is enabled."
                 }
             }
         },

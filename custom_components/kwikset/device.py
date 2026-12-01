@@ -165,6 +165,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._device_reported_slots: dict[int, AccessCodeSlotData] = {}
         self._first_refresh_done: bool = False
         self._preserve_door_status: bool = False
+        self._access_code_reply_listeners: set[Callable[[dict[str, Any]], None]] = set()
 
     # -------------------------------------------------------------------------
     # API Call Wrapper
@@ -450,6 +451,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             event_data: Raw event data from the websocket callback.
 
         """
+        for listener in tuple(self._access_code_reply_listeners):
+            listener(event_data)
+
         if not self.data:
             LOGGER.debug(
                 "Ignoring real-time event for %s \u2014 no initial data yet",
@@ -1354,6 +1358,98 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/productsku",
             reauth_on_failure=False,
         )
+
+    async def async_capture_access_code_reply(
+        self,
+        query: Callable[[int], Awaitable[dict[str, Any]]],
+        index: int,
+        *,
+        field: str,
+        command: int,
+        wait_seconds: float,
+    ) -> dict[str, Any]:
+        """Capture a token-correlated reply, including one arriving before the ACK."""
+        future: asyncio.Future[dict[str, Any]] = self.hass.loop.create_future()
+        early_replies: dict[str, dict[str, Any]] = {}
+        request_token: str | None = None
+
+        @callback
+        def receive(event: dict[str, Any]) -> None:
+            if future.done() or event.get("deviceid") != self.device_id:
+                return
+            raw = event.get(field)
+            mq_response = event.get(_KEY_LOCK_MQ_RESPONSE)
+            if not isinstance(raw, str) or not isinstance(mq_response, str):
+                return
+            parts = mq_response.split(",")
+            if len(parts) != 3 or not parts[0]:
+                return
+            try:
+                if int(parts[2], 16) != command:
+                    return
+            except ValueError:
+                return
+            if parts[1].strip().upper() != raw.strip().upper():
+                return
+            reply = {
+                key: event[key]
+                for key in (
+                    field,
+                    _KEY_LOCK_MQ_RESPONSE,
+                    "issyncsuccess",
+                    "failurereason",
+                )
+                if key in event
+            }
+            token = parts[0].strip()
+            if request_token is None:
+                early_replies[token] = reply
+            elif token == request_token:
+                future.set_result(reply)
+
+        self._access_code_reply_listeners.add(receive)
+        try:
+            response = await query(index)
+            result: dict[str, Any] = {
+                "response": response,
+                "requested_index": index,
+                "returned_index": None,
+                "reply": None,
+            }
+            data = response.get("data")
+            token = (
+                data[0].get("token")
+                if isinstance(data, list) and data and isinstance(data[0], dict)
+                else None
+            )
+            if (
+                not isinstance(token, (str, int))
+                or isinstance(token, bool)
+                or not str(token).strip()
+            ):
+                return {**result, "status": "missing_token"}
+            request_token = str(token).strip()
+            if request_token in early_replies:
+                future.set_result(early_replies[request_token])
+            early_replies.clear()
+            try:
+                reply = await asyncio.wait_for(future, timeout=wait_seconds)
+            except TimeoutError:
+                return {**result, "status": "timed_out"}
+            result["reply"] = reply
+            try:
+                frame = bytes.fromhex(reply[field])
+            except ValueError:
+                return {**result, "status": "malformed_reply"}
+            if len(frame) < 3 or frame[0] != command or frame[1] != len(frame) - 2:
+                return {**result, "status": "malformed_reply"}
+            result["returned_index"] = frame[2]
+            status = "received" if frame[2] == index else "index_mismatch"
+            return {**result, "status": status}
+        finally:
+            self._access_code_reply_listeners.discard(receive)
+            if not future.done():
+                future.cancel()
 
     async def get_access_code_slot_crc(self, index: int) -> dict[str, Any]:
         """Read the raw indexed access-code CRC response."""
