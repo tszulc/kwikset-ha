@@ -11,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.kwikset.const import DOMAIN
+from custom_components.kwikset.device import AccessCodeSlotData
 
 from .conftest import MOCK_DEVICE_ID
 from .test_services import _setup_entry_with_device
@@ -28,7 +29,11 @@ ACK = {"data": [{"token": "request-token", "lastupdatestatus": 123}], "total": 1
 def _reply(
     field: str, command: int, index: int, request_id: str = "request-token"
 ) -> dict:
-    payload = bytes([index, 0xFD]) if command == 0x1B else bytes([index]) + bytes(32)
+    payload = (
+        (bytes([index]) + bytes(7) + bytes([2, 0]))
+        if command == 0x1B
+        else bytes([index]) + bytes(32)
+    )
     raw = (bytes([command, len(payload)]) + payload).hex().upper()
     return {
         "deviceid": MOCK_DEVICE_ID,
@@ -344,3 +349,51 @@ async def test_concurrent_requests_do_not_exchange_replies(
     assert [r["returned_index"] for r in results] == [4, 5]
     assert all(r["status"] == "received" for r in results)
     assert not coordinator._access_code_reply_listeners
+
+
+@pytest.mark.parametrize("index", [0, 10])
+async def test_short_reply_has_no_returned_slot(
+    hass: HomeAssistant, mock_api: MagicMock, index: int
+) -> None:
+    device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
+
+    async def request(*args: object) -> dict:
+        coordinator.handle_realtime_event(
+            {
+                "deviceid": MOCK_DEVICE_ID,
+                "accesscodebyindex": "1B0200FD",
+                "lockmqresponse": "request-id,1B0200FD,1B",
+                "issyncsuccess": True,
+            }
+        )
+        return {"data": [{"token": "request-id"}]}
+
+    mock_api._request = AsyncMock(side_effect=request)
+    result = await hass.services.async_call(
+        DOMAIN,
+        "get_access_code_slot_crc",
+        {"device_id": device_id, "index": index, "wait_for_update": True},
+        blocking=True,
+        return_response=True,
+    )
+    assert result is not None
+    assert result["status"] == "unavailable"
+    assert result["returned_index"] is None
+
+
+@pytest.mark.parametrize("raw", ["1B0200FD", "not-hex"])
+async def test_diagnostic_frame_preserves_reported_slots(
+    hass: HomeAssistant, mock_api: MagicMock, raw: str
+) -> None:
+    _, coordinator = await _setup_entry_with_device(hass, mock_api)
+    existing = AccessCodeSlotData(slot=4, occupied=True, crc_token=None, raw_data="")
+    coordinator._device_reported_slots = {4: existing}
+    coordinator.handle_realtime_event(
+        {
+            "deviceid": MOCK_DEVICE_ID,
+            "accesscodebyindex": raw,
+            "lockmqresponse": f"request-id,{raw},1B",
+            "issyncsuccess": True,
+        }
+    )
+    assert coordinator._device_reported_slots == {4: existing}

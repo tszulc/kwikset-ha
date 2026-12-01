@@ -530,7 +530,12 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             _KEY_ACCESS_CODE_8,
             _KEY_ACCESS_CODE_BY_INDEX,
         ):
-            if event_data.get(ac_field) is not None:
+            # A single diagnostic frame is not a complete slot snapshot.
+            if event_data.get(ac_field) is not None and not (
+                ac_field == _KEY_ACCESS_CODE_BY_INDEX
+                and isinstance(event_data[ac_field], str)
+                and not event_data[ac_field].lstrip().startswith(("{", "["))
+            ):
                 self._device_reported_slots = self._discover_device_slots(event_data)
                 break
 
@@ -1443,6 +1448,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 return {**result, "status": "malformed_reply"}
             if len(frame) < 3 or frame[0] != command or frame[1] != len(frame) - 2:
                 return {**result, "status": "malformed_reply"}
+            if command == 0x1B and frame == bytes.fromhex("1B0200FD"):
+                return {**result, "status": "unavailable"}
             result["returned_index"] = frame[2]
             status = "received" if frame[2] == index else "index_mismatch"
             return {**result, "status": status}
