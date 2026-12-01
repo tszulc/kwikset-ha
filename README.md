@@ -702,12 +702,13 @@ event handling continues. Reply fields may contain names or PIN data encoded as
 hex. Review and redact before sharing, even though account email and device ID
 are omitted from the captured reply.
 
-Read-only actions query the cloud directly, without modifying the lock or HA's
-stored access-code metadata. Run them from **Developer Tools → Actions** and select
+Cloud diagnostic actions query the cloud directly without modifying the lock.
+CRC actions leave HA's stored metadata unchanged; discovery also updates the local
+access-code inventory. Run them from **Developer Tools → Actions** and select
 your Kwikset device. Replace the device ID in these examples with the HA device
 registry ID, not the lock's serial number.
 
-To discover app-created codes without changing HA's stored codes or count:
+To discover app-created codes and populate HA's access-code count:
 
 ```yaml
 action: kwikset.discover_access_codes
@@ -738,8 +739,25 @@ meaning is not interpreted. Other tags and lengths remain unsupported. Other sta
 Unavailable and unknown slots are **not confirmed empty**. `confirmed_count` is
 only a lower bound within the requested range, not the lock's total code count.
 
-Discovery returns no PINs or raw frames and does not persist results or change
-sensor counts. Names are personal data; redact them before sharing. Existing
+After a completed scan, confirmed occupied slots and names are saved in HA's
+existing access-code metadata store with `source: device` and an empty code.
+The access-code count sensor and its slot/name attributes update immediately;
+`list_access_codes` includes these entries too. They survive polling, integration
+reloads, and restarts. HA-managed metadata takes precedence, and matching slots
+are counted once. Discovered entries cannot supply a PIN for edit/enable/disable
+actions; those actions still require an explicit PIN for device-sourced codes.
+
+Unavailable, malformed, unknown, or timed-out replies never remove known entries.
+Slots outside the requested range are preserved. A failed cloud request aborts
+the scan without merging its partial results. A successful delete through HA
+removes the corresponding entry. Deletions made in the app may leave stale
+entries because no confirmed-empty reply is decoded yet; this sensor reports
+last-known slots, not a complete live inventory. Discovery remains explicit;
+there is no automatic scan at startup or during polling. Home-user counts are
+unchanged.
+
+Discovery returns and stores no discovered PINs or raw frames. Names are personal
+data, saved locally and exposed in sensor attributes; redact them before sharing. Existing
 integration debug logs and raw CRC actions may still include sensitive frames.
 Block checksums are not used to infer occupancy. Compare discovery with your
 app before relying on its count; other firmware layouts remain unverified.

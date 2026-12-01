@@ -722,7 +722,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
     @property
     def access_codes(self) -> dict[int, AccessCodeEntry]:
-        """Return merged access code entries (HA metadata + device-reported slots).
+        """Return merged access code entries (stored metadata + reported slots).
 
         HA-managed entries are authoritative for their slots. Device-reported
         slots that don't have HA metadata are returned with source="device".
@@ -743,7 +743,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     last_updated=None,
                 )
 
-        # Overlay HA-managed metadata (authoritative)
+        # Overlay persisted metadata; discovery never replaces HA-managed entries.
         device_store = self._access_code_store_data.get(self.device_id, {})
         for slot_str, entry_data in device_store.items():
             try:
@@ -754,7 +754,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     code=entry_data.get("code", ""),
                     schedule_type=entry_data.get("schedule_type", "unknown"),
                     enabled=entry_data.get("enabled", True),
-                    source="ha",
+                    source=entry_data.get("source", "ha"),
                     created_at=entry_data.get("created_at"),
                     last_updated=entry_data.get("last_updated"),
                 )
@@ -1168,6 +1168,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         device_store = self._access_code_store_data.get(self.device_id, {})
         if device_store.pop(str(slot), None) is not None:
             await self._async_save_store()
+        self._device_reported_slots.pop(slot, None)
+        self.async_update_listeners()
 
     async def async_remove_all_access_codes(self) -> None:
         """Remove all tracked access codes for this device."""
@@ -1464,7 +1466,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     async def async_discover_access_codes(
         self, start_index: int, end_index: int, *, wait_seconds: float
     ) -> dict[str, Any]:
-        """Query a bounded range without changing tracked codes or sensor counts."""
+        """Query a bounded range and merge confirmed slots into the known count."""
         slots: list[dict[str, Any]] = []
         for index in range(start_index, end_index + 1):
             capture = await self.async_capture_access_code_reply(
@@ -1490,12 +1492,43 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                         decode_access_code_slot(reply["accesscodebyindex"], index)
                     )
             slots.append(slot)
+        await self._async_store_discovered_access_codes(slots)
         return {
             "start_index": start_index,
             "end_index": end_index,
             "confirmed_count": sum(slot["status"] == "occupied" for slot in slots),
             "slots": slots,
         }
+
+    async def _async_store_discovered_access_codes(
+        self, slots: list[dict[str, Any]]
+    ) -> None:
+        """Persist only confirmed device metadata, preserving HA-managed entries."""
+        device_store = self._access_code_store_data.setdefault(self.device_id, {})
+        changed = False
+        for slot in slots:
+            if slot["status"] != "occupied":
+                continue
+            key = str(slot["requested_index"])
+            existing = device_store.get(key)
+            if existing is not None and existing.get("source", "ha") == "ha":
+                continue
+            entry = {
+                "slot": slot["requested_index"],
+                "name": slot["name"],
+                "code": "",
+                "schedule_type": "unknown",
+                "enabled": True,
+                "source": "device",
+                "created_at": None,
+                "last_updated": None,
+            }
+            if existing != entry:
+                device_store[key] = entry
+                changed = True
+        if changed:
+            await self._async_save_store()
+            self.async_update_listeners()
 
     async def get_access_code_slot_crc(self, index: int) -> dict[str, Any]:
         """Read the raw indexed access-code CRC response."""
