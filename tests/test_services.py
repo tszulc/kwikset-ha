@@ -1283,6 +1283,7 @@ class TestCloudAccessCodeQueries:
 
 
 CLOUD_DIAGNOSTIC_QUERIES = [
+    pytest.param("get_automatic_update_settings", "devices/device_123/otau/settings", "device_id", id="get_automatic_update_settings"),
     pytest.param("get_firmware_update_status", "devices/device_123/otau/status", "device_id", id="get_firmware_update_status"),
     pytest.param("get_firmware_info", "devices_v2/device_123/firmware", "device_id", id="get_firmware_info"),
     pytest.param(
