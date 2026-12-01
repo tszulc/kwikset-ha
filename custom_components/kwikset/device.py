@@ -526,21 +526,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         if single_crc_raw:
             self._handle_single_access_code_crc(single_crc_raw)
 
-        # Re-parse access code fields if present in event
-        for ac_field in (
-            _KEY_ACCESS_CODE_CRC,
-            _KEY_ACCESS_CODE_64,
-            _KEY_ACCESS_CODE_8,
-            _KEY_ACCESS_CODE_BY_INDEX,
-        ):
-            # A single diagnostic frame is not a complete slot snapshot.
-            if event_data.get(ac_field) is not None and not (
-                ac_field == _KEY_ACCESS_CODE_BY_INDEX
-                and isinstance(event_data[ac_field], str)
-                and not event_data[ac_field].lstrip().startswith(("{", "["))
-            ):
-                self._device_reported_slots = self._discover_device_slots(event_data)
-                break
+        # Diagnostic CRC replies are not slot snapshots. Merge only structured data.
+        self._device_reported_slots.update(self._discover_device_slots(event_data))
 
         LOGGER.debug(
             "Applying real-time update for %s: door_status=%s",
@@ -801,83 +788,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     # Access Code Slot Parsing
     # -------------------------------------------------------------------------
 
-    def _parse_access_code_crc(self, raw: Any) -> dict[int, AccessCodeSlotData]:
-        """Parse accesscodecrc field for slot occupancy.
-
-        Expected format: Comma-delimited string of CRC tokens, each parseable
-        by aiokwikset.parse_single_access_code_crc().
-        """
-        if not raw or not isinstance(raw, str):
-            return {}
-
-        slots: dict[int, AccessCodeSlotData] = {}
-        tokens = raw.split(",")
-
-        for raw_token in tokens:
-            stripped = raw_token.strip()
-            if not stripped:
-                continue
-            try:
-                parsed = parse_single_access_code_crc(stripped)
-                if parsed.slot_index is not None:
-                    slots[parsed.slot_index] = AccessCodeSlotData(
-                        slot=parsed.slot_index,
-                        occupied=True,
-                        crc_token=parsed.crc_token,
-                        raw_data=stripped,
-                    )
-            except Exception:
-                LOGGER.debug(
-                    "Could not parse accesscodecrc token for %s: %r",
-                    self.device_id,
-                    stripped,
-                )
-
-        return slots
-
-    def _parse_access_code_bitmap(
-        self, raw: Any, max_slots: int
-    ) -> dict[int, AccessCodeSlotData]:
-        """Parse hex-encoded bitmap for slot occupancy.
-
-        Each bit position represents a slot. Bit=1 means occupied.
-        """
-        if raw is None:
-            return {}
-
-        try:
-            if isinstance(raw, str):
-                bitmap = int(raw, 16)
-            elif isinstance(raw, int):
-                bitmap = raw
-            else:
-                LOGGER.debug(
-                    "Unexpected bitmap type for %s: %s (%r)",
-                    self.device_id,
-                    type(raw).__name__,
-                    raw,
-                )
-                return {}
-        except (ValueError, TypeError):
-            LOGGER.debug(
-                "Could not parse access code bitmap for %s: %r",
-                self.device_id,
-                raw,
-            )
-            return {}
-
-        slots: dict[int, AccessCodeSlotData] = {}
-        for i in range(max_slots):
-            if bitmap & (1 << i):
-                slots[i] = AccessCodeSlotData(
-                    slot=i,
-                    occupied=True,
-                    crc_token=None,
-                    raw_data=str(raw),
-                )
-
-        return slots
-
     def _parse_access_code_by_index(self, raw: Any) -> dict[int, AccessCodeSlotData]:
         """Parse accesscodebyindex field for per-slot data.
 
@@ -952,29 +862,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def _discover_device_slots(
         self, info: dict[str, Any]
     ) -> dict[int, AccessCodeSlotData]:
-        """Discover occupied slots from all device info fields.
-
-        Merges data from multiple sources. CRC data takes precedence for
-        crc_token values; bitmap data fills in gaps.
-        """
-        slots: dict[int, AccessCodeSlotData] = {}
-
-        # Merge: bitmap → crc → index (increasing specificity)
-        bitmap_64 = self._parse_access_code_bitmap(
-            info.get(_KEY_ACCESS_CODE_64), max_slots=64
-        )
-        bitmap_8 = self._parse_access_code_bitmap(
-            info.get(_KEY_ACCESS_CODE_8), max_slots=8
-        )
-        crc_slots = self._parse_access_code_crc(info.get(_KEY_ACCESS_CODE_CRC))
-        index_slots = self._parse_access_code_by_index(
-            info.get(_KEY_ACCESS_CODE_BY_INDEX)
-        )
-
-        slots.update(bitmap_64)
-        slots.update(bitmap_8)
-        slots.update(crc_slots)
-        slots.update(index_slots)
+        """Read structured slot data without interpreting opaque checksums."""
+        slots = self._parse_access_code_by_index(info.get(_KEY_ACCESS_CODE_BY_INDEX))
 
         if slots:
             LOGGER.debug(
