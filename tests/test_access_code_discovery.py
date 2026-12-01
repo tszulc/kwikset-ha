@@ -17,16 +17,24 @@ from .conftest import MOCK_DEVICE_ID
 from .test_services import _setup_entry_with_device
 
 
-def _frame(index: int, name: str = "Test user") -> str:
+def _frame(index: int, name: str = "Test user", *, code_length: int = 4) -> str:
     encoded = name.encode("utf-8")
-    payload = bytes([index]) + bytes(7) + bytes([2, len(encoded)]) + encoded
+    payload = (
+        bytes([index, 0, 0, code_length, index, 0x13])
+        + bytes((code_length + 1) // 2)
+        + bytes([2, len(encoded)])
+        + encoded
+    )
     return (bytes([0x1B, len(payload)]) + payload).hex().upper()
 
 
 @pytest.mark.parametrize("index", [0, 4, 5, 255])
 @pytest.mark.parametrize("name", ["Test user", "Tést", ""])
-def test_decode_supported_metadata(index: int, name: str) -> None:
-    assert decode_access_code_slot(_frame(index, name), index) == {
+@pytest.mark.parametrize("code_length", [4, 5])
+def test_decode_supported_metadata(index: int, name: str, code_length: int) -> None:
+    assert decode_access_code_slot(
+        _frame(index, name, code_length=code_length), index
+    ) == {
         "status": "occupied",
         "returned_index": index,
         "name": name,
@@ -38,14 +46,18 @@ def test_decode_supported_metadata(index: int, name: str) -> None:
     [
         ("1B0200FD", 10, "unavailable", None),
         ("1B0200FD", 0, "unavailable", None),
+        ("1B0207FD", 7, "unavailable", None),
         (_frame(5), 4, "index_mismatch", 5),
+        (_frame(4, code_length=0), 4, "unrecognized_reply", 4),
+        (_frame(4, code_length=6), 4, "unrecognized_reply", 4),
+        ("1B0A04000005041300000002", 4, "unrecognized_reply", 4),
         ("bad hex", 4, "malformed_reply", None),
         ("1BFF04", 4, "malformed_reply", None),
         ("230104", 4, "malformed_reply", None),
         ("1B0104", 4, "unrecognized_reply", 4),
         (_frame(4).replace("0209", "0309"), 4, "unrecognized_reply", 4),
         (_frame(4).replace("0209", "0208"), 4, "unrecognized_reply", 4),
-        ("1B0B04000000000000000201FF", 4, "unrecognized_reply", 4),
+        ("1B0B04000004041300000201FF", 4, "unrecognized_reply", 4),
     ],
 )
 def test_unsupported_reply_is_never_counted(
@@ -75,7 +87,9 @@ async def test_discovery_correlates_each_slot_and_preserves_state(
     async def request(method: str, url: str) -> dict:
         index = int(url.rsplit("/", 1)[1], 16)
         requested.append(index)
-        raw = {0: "1B0200FD", 3: "not-hex"}.get(index, _frame(index))
+        raw = {0: "1B0200FD", 3: "not-hex"}.get(
+            index, _frame(index, code_length=5 if index == 1 else 4)
+        )
         event = {
             "deviceid": MOCK_DEVICE_ID,
             "operationtype": "SyncAccessCode",
@@ -97,6 +111,7 @@ async def test_discovery_correlates_each_slot_and_preserves_state(
     assert result is not None
     assert requested == list(range(8))
     assert result["confirmed_count"] == 6
+    assert result["slots"][1]["status"] == "occupied"
     assert result["slots"][0] == {
         "requested_index": 0,
         "returned_index": None,

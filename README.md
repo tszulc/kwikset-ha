@@ -688,9 +688,9 @@ token from `lockmqresponse`, command, and response field. The result contains:
 | `status` | `received`, `index_mismatch`, `timed_out`, `missing_token`, `malformed_reply`, or `unavailable` |
 
 A token-matched reply with a different index is returned as `index_mismatch`,
-rather than discarded. The observed short slot reply `1B0200FD` is instead
-reported as `unavailable`, with a null `returned_index`: its zero byte does not
-identify the requested slot, and its precise meaning is unverified. Block-of-64
+rather than discarded. Short slot replies ending in `FD`, such as `1B0200FD` and `1B0207FD`,
+are instead reported as `unavailable`, with a null `returned_index`: they may
+echo zero or the requested index, and their precise meaning is unverified. Block-of-64
 index-encoding differences are still reported as `index_mismatch`. `received`
 means the reply frame arrived with a matching index, not that a slot is occupied
 or a programming operation succeeded. Inspect the raw sync-success/failure fields
@@ -728,7 +728,9 @@ action; timeouts and other reply outcomes are reported per slot.
 The response contains `start_index`, `end_index`, `confirmed_count`, and `slots`.
 Each slot has `requested_index`, `returned_index`, and `status`. Confirmed
 `occupied` slots also include `name`. Only a successful sync with a matching index
-and the observed, valid name layout is counted. Other statuses include
+and a supported, valid name layout is counted. The decoder supports the observed
+length values 4 and 5, locating the name after the variable-length packed-code
+field without decoding or returning that field. Other statuses include
 `unavailable`, `unrecognized_reply`, `sync_failed`, `sync_unconfirmed`,
 `index_mismatch`, `malformed_reply`, `missing_token`, and `timed_out`.
 Unavailable and unknown slots are **not confirmed empty**. `confirmed_count` is
