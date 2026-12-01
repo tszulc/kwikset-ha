@@ -1283,6 +1283,7 @@ class TestCloudAccessCodeQueries:
 
 
 CLOUD_DIAGNOSTIC_QUERIES = [
+    pytest.param("get_firmware_info", "devices_v2/device_123/firmware", "device_id", id="get_firmware_info"),
     pytest.param(
         "get_device_proof_of_status",
         "devices/device_123/proofofstatus",

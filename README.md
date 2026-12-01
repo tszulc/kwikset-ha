@@ -616,6 +616,7 @@ Reload the integration after installing an update to register new actions.
 | Action | Target field | GET path (under `/prod_v1/`) |
 | --- | --- | --- |
 | `kwikset.get_device_proof_of_status` | `device_id` | `devices/{id}/proofofstatus` |
+| `kwikset.get_firmware_info` | `device_id` | `devices_v2/{id}/firmware` |
 
 Run the actions from **Developer Tools → Actions**. `device_id` is the HA device
 registry ID; `config_entry_id` selects the Kwikset integration entry for a home.
