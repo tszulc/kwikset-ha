@@ -17,11 +17,14 @@ from .conftest import MOCK_DEVICE_ID
 from .test_services import _setup_entry_with_device
 
 
-def _frame(index: int, name: str = "Test user", *, code_length: int = 4) -> str:
+def _frame(
+    index: int, name: str = "Test user", *, code_length: int = 4, metadata: bytes = b""
+) -> str:
     encoded = name.encode("utf-8")
     payload = (
-        bytes([index, 0, 0, code_length, index, 0x13])
+        bytes([index, 0, 0, code_length, index, 0x43 if metadata else 0x13])
         + bytes((code_length + 1) // 2)
+        + metadata
         + bytes([2, len(encoded)])
         + encoded
     )
@@ -31,9 +34,12 @@ def _frame(index: int, name: str = "Test user", *, code_length: int = 4) -> str:
 @pytest.mark.parametrize("index", [0, 4, 5, 255])
 @pytest.mark.parametrize("name", ["Test user", "Tést", ""])
 @pytest.mark.parametrize("code_length", [4, 5])
-def test_decode_supported_metadata(index: int, name: str, code_length: int) -> None:
+@pytest.mark.parametrize("metadata", [b"", b"\x01\x04" + bytes(4)])
+def test_decode_supported_metadata(
+    index: int, name: str, code_length: int, metadata: bytes
+) -> None:
     assert decode_access_code_slot(
-        _frame(index, name, code_length=code_length), index
+        _frame(index, name, code_length=code_length, metadata=metadata), index
     ) == {
         "status": "occupied",
         "returned_index": index,
@@ -47,6 +53,10 @@ def test_decode_supported_metadata(index: int, name: str, code_length: int) -> N
         ("1B0200FD", 10, "unavailable", None),
         ("1B0200FD", 0, "unavailable", None),
         ("1B0207FD", 7, "unavailable", None),
+        (_frame(3, metadata=b"\x01\x03" + bytes(3)), 3, "unrecognized_reply", 3),
+        (_frame(3, metadata=b"\x01\xff"), 3, "unrecognized_reply", 3),
+        (_frame(3, metadata=b"\x03\x04" + bytes(4)), 3, "unrecognized_reply", 3),
+        ("1B0B0300000403430000010400", 3, "unrecognized_reply", 3),
         (_frame(5), 4, "index_mismatch", 5),
         (_frame(4, code_length=0), 4, "unrecognized_reply", 4),
         (_frame(4, code_length=6), 4, "unrecognized_reply", 4),
@@ -88,7 +98,12 @@ async def test_discovery_correlates_each_slot_and_preserves_state(
         index = int(url.rsplit("/", 1)[1], 16)
         requested.append(index)
         raw = {0: "1B0200FD", 3: "not-hex"}.get(
-            index, _frame(index, code_length=5 if index == 1 else 4)
+            index,
+            _frame(
+                index,
+                code_length=5 if index == 1 else 4,
+                metadata=b"\x01\x04" + bytes(4) if index == 2 else b"",
+            ),
         )
         event = {
             "deviceid": MOCK_DEVICE_ID,
