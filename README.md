@@ -608,10 +608,29 @@ personal information.
 
 ### Checking cloud access codes and sync status
 
-Two read-only actions query the cloud directly, without modifying the lock or HA's
+Read-only actions query the cloud directly, without modifying the lock or HA's
 stored access-code metadata. Run them from **Developer Tools → Actions** and select
 your Kwikset device. Replace the device ID in these examples with the HA device
 registry ID, not the lock's serial number.
+
+To investigate the overall remote access-code checksum endpoint used by the
+Weiser app:
+
+```yaml
+action: kwikset.get_access_code_crc
+data:
+  device_id: YOUR_HA_DEVICE_ID
+```
+
+This queries `GET /prod_v1/devices/{device_id}/remoteaccesscode` on the same API
+host used by the integration. The cloud JSON response is returned unchanged,
+including empty data and vendor-specific fields. The app expects an `accesscode`
+string inside the `data` list. This is checksum/synchronization data, **not a code
+count or a list of PINs**. The action does not update sensors or tracked codes.
+The endpoint still needs validation against your lock; an HTTP error is reported
+without starting account-wide reauthentication. Reload the integration after
+installing the change to register the action. Redact personal information and
+sensitive values before sharing the response.
 
 ```yaml
 action: kwikset.get_access_codes
@@ -621,6 +640,17 @@ data:
 
 The response contains `access_codes` and `total` from the cloud. Compare this with
 `kwikset.list_access_codes`, which returns HA's cached metadata and detected slots.
+
+The access-code count sensor and `kwikset.list_access_codes` can omit codes created
+in the Weiser/Kwikset app when the lock does not report their occupied slots. If
+`kwikset.get_access_codes` returns HTTP 403, the cloud list is unavailable; HA's
+local count is not a reliable total. Deleting an individual code uses the slot
+you specify and does not require a complete local list. Any cloud rejection is
+reported, and its tracked metadata is retained. Bulk deletion remains disabled.
+
+`kwikset.list_users` and the home-user count refer to shared home members, not
+people assigned keypad access codes. An empty shared-user response does not
+establish that the lock has no app-created access codes.
 
 To check a create or edit request, use the operation token returned by that action:
 
