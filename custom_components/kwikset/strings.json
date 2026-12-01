@@ -397,6 +397,16 @@
                 }
             }
         },
+        "get_product_info": {
+            "name": "Get product/SKU information",
+            "description": "Query product/sku information from the cloud without changing lock settings or HA state. Returns the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                }
+            }
+        },
         "get_access_code_crc": {
             "name": "Get remote access code CRC",
             "description": "Query the overall remote access-code checksum without changing the lock or HA tracking data. Returns the raw cloud response, not a code count.",
@@ -758,6 +768,9 @@
         },
         "get_automatic_update_settings_failed": {
             "message": "Automatic-update settings query failed ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Product/SKU information query failed ({error_detail})."
         },
         "get_access_code_crc_failed": {
             "message": "Remote access-code CRC query failed ({error_detail})."
