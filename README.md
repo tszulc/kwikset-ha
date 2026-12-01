@@ -688,9 +688,9 @@ token from `lockmqresponse`, command, and response field. The result contains:
 | `status` | `received`, `index_mismatch`, `timed_out`, `missing_token`, `malformed_reply`, or `unavailable` |
 
 A token-matched reply with a different index is returned as `index_mismatch`,
-rather than discarded. The observed short slot reply `1B0200FD` is instead
-reported as `unavailable`, with a null `returned_index`: its zero byte does not
-identify the requested slot, and its precise meaning is unverified. Block-of-64
+rather than discarded. Short slot replies ending in `FD`, such as `1B0200FD` and `1B0207FD`,
+are instead reported as `unavailable`, with a null `returned_index`: they may
+echo zero or the requested index, and their precise meaning is unverified. Block-of-64
 index-encoding differences are still reported as `index_mismatch`. `received`
 means the reply frame arrived with a matching index, not that a slot is occupied
 or a programming operation succeeded. Inspect the raw sync-success/failure fields

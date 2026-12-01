@@ -11,8 +11,8 @@ def decode_access_code_slot(raw: str, index: int) -> dict[str, Any]:
         return {"status": "malformed_reply", "returned_index": None}
     if len(frame) < 3 or frame[0] != 0x1B or frame[1] != len(frame) - 2:
         return {"status": "malformed_reply", "returned_index": None}
-    # This reply does not identify the requested slot; FD's meaning is unverified.
-    if frame == bytes.fromhex("1B0200FD"):
+    # Short FD replies may echo the index or zero; FD's meaning is unverified.
+    if len(frame) == 4 and frame[3] == 0xFD:
         return {"status": "unavailable", "returned_index": None}
     result: dict[str, Any] = {"returned_index": frame[2]}
     if frame[2] != index:

@@ -46,6 +46,7 @@ def test_decode_supported_metadata(index: int, name: str, code_length: int) -> N
     [
         ("1B0200FD", 10, "unavailable", None),
         ("1B0200FD", 0, "unavailable", None),
+        ("1B0207FD", 7, "unavailable", None),
         (_frame(5), 4, "index_mismatch", 5),
         (_frame(4, code_length=0), 4, "unrecognized_reply", 4),
         (_frame(4, code_length=6), 4, "unrecognized_reply", 4),

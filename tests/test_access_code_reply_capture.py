@@ -351,9 +351,11 @@ async def test_concurrent_requests_do_not_exchange_replies(
     assert not coordinator._access_code_reply_listeners
 
 
-@pytest.mark.parametrize("index", [0, 10])
+@pytest.mark.parametrize(
+    ("index", "raw"), [(0, "1B0200FD"), (10, "1B0200FD"), (7, "1B0207FD")]
+)
 async def test_short_reply_has_no_returned_slot(
-    hass: HomeAssistant, mock_api: MagicMock, index: int
+    hass: HomeAssistant, mock_api: MagicMock, index: int, raw: str
 ) -> None:
     device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
 
@@ -361,8 +363,8 @@ async def test_short_reply_has_no_returned_slot(
         coordinator.handle_realtime_event(
             {
                 "deviceid": MOCK_DEVICE_ID,
-                "accesscodebyindex": "1B0200FD",
-                "lockmqresponse": "request-id,1B0200FD,1B",
+                "accesscodebyindex": raw,
+                "lockmqresponse": f"request-id,{raw},1B",
                 "issyncsuccess": True,
             }
         )

@@ -1449,7 +1449,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 return {**result, "status": "malformed_reply"}
             if len(frame) < 3 or frame[0] != command or frame[1] != len(frame) - 2:
                 return {**result, "status": "malformed_reply"}
-            if command == 0x1B and frame == bytes.fromhex("1B0200FD"):
+            if command == 0x1B and len(frame) == 4 and frame[3] == 0xFD:
                 return {**result, "status": "unavailable"}
             result["returned_index"] = frame[2]
             status = "received" if frame[2] == index else "index_mismatch"
