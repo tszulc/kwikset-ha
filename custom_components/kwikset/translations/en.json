@@ -431,6 +431,20 @@
                 }
             }
         },
+        "get_access_code_block8_crc": {
+            "name": "Get access code block-of-8 CRC",
+            "description": "Query the selected access-code CRC index without changing the lock or HA tracking data. Returns the raw cloud response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numeric endpoint index (0-255). The integration formats the URL as required by the app. Valid slot/block indexes depend on the lock."
+                }
+            }
+        },
         "get_access_code_crc": {
             "name": "Get remote access code CRC",
             "description": "Query the overall remote access-code checksum without changing the lock or HA tracking data. Returns the raw cloud response, not a code count.",
@@ -801,6 +815,9 @@
         },
         "get_access_code_slot_crc_failed": {
             "message": "access code slot CRC query failed ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "access code block-of-8 CRC query failed ({error_detail})."
         },
         "get_access_code_crc_failed": {
             "message": "Remote access-code CRC query failed ({error_detail})."

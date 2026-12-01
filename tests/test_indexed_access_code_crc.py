@@ -19,6 +19,9 @@ from .test_services import _setup_entry_with_device
 
 INDEXED_CRC_ACTIONS = [
     pytest.param("get_access_code_slot_crc", "remoteaccesscode", True, id="slot"),
+    pytest.param(
+        "get_access_code_block8_crc", "remoteaccesscodeeight", True, id="block8"
+    ),
 ]
 
 
