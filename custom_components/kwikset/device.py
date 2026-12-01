@@ -1355,6 +1355,16 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
+    async def get_access_code_slot_crc(self, index: int) -> dict[str, Any]:
+        """Read the raw indexed access-code CRC response."""
+        # shortcut: use the private helper until aiokwikset exposes this endpoint.
+        return await self._api_call_with_retry(
+            self.api_client._request,
+            "get",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/remoteaccesscode/{index:X}",
+            reauth_on_failure=False,
+        )
+
     async def create_access_code(
         self,
         code: str,

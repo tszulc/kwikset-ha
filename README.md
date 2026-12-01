@@ -631,6 +631,33 @@ existing API host; live compatibility and response schemas remain unverified.
 
 ### Checking cloud access codes and sync status
 
+The following indexed queries complement the overall `get_access_code_crc`
+action. Each requires a lock's HA `device_id` and a numeric `index` (0–255):
+
+| Action | GET path suffix | URL index format |
+| --- | --- | --- |
+| `kwikset.get_access_code_slot_crc` | `remoteaccesscode/{index}` | Uppercase hex |
+
+```yaml
+action: kwikset.get_access_code_slot_crc
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  index: 0
+```
+
+Change the action name to query a block. Enter the index as a decimal number;
+the integration formats it as the app does (for example, index 10 becomes `A`
+for a slot/block-of-8 request and `10` for a block-of-64 request). These are
+endpoint indexes, not a first-slot/count range; valid indexes and their meaning
+still need confirmation for each lock. The 0–255 bound is an input guard, not a
+claim that every index is supported by every endpoint.
+
+The response is returned unchanged, including operation tokens, empty data, and
+vendor-specific fields. These actions do not wait for subscription events or
+decode CRCs, and do not update sensors or tracked codes. A returned token may
+require subsequent subscription data; it is not confirmation of an occupied slot.
+`total` is the number of response records, not a verified code count.
+
 Read-only actions query the cloud directly, without modifying the lock or HA's
 stored access-code metadata. Run them from **Developer Tools → Actions** and select
 your Kwikset device. Replace the device ID in these examples with the HA device

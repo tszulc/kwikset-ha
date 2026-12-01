@@ -1,3 +1,19 @@
+get_access_code_slot_crc:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    index:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 255
+          step: 1
+          mode: box
+
 get_home_feature_support:
   fields:
     config_entry_id:
