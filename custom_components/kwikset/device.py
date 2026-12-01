@@ -788,35 +788,25 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     # -------------------------------------------------------------------------
 
     def _parse_access_code_by_index(self, raw: Any) -> dict[int, AccessCodeSlotData]:
-        """Parse accesscodebyindex field for per-slot data.
-
-        Format is unknown — try JSON object, JSON array, and CSV.
-        """
+        """Parse legacy structured slot data; binary replies use explicit discovery."""
         if not raw:
             return {}
-
-        # Attempt 1: JSON object {"0": {...}, "1": {...}}
-        if isinstance(raw, dict):
-            return self._parse_abi_dict(raw)
-
         if isinstance(raw, str):
             raw = raw.strip()
-            # Attempt 2: JSON string
+            if not raw.startswith(("{", "[")):
+                return {}
             try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, dict):
-                    return self._parse_abi_dict(parsed)
-                if isinstance(parsed, list):
-                    return self._parse_abi_list(parsed)
+                raw = json.loads(raw)
             except (json.JSONDecodeError, ValueError):
-                pass
-
-            # Attempt 3: CSV — log and skip for now
-            LOGGER.debug(
-                "Could not parse accesscodebyindex as JSON for %s",
-                self.device_id,
-            )
-
+                LOGGER.debug(
+                    "Unsupported structured accesscodebyindex data for %s",
+                    self.device_id,
+                )
+                return {}
+        if isinstance(raw, dict):
+            return self._parse_abi_dict(raw)
+        if isinstance(raw, list):
+            return self._parse_abi_list(raw)
         return {}
 
     def _parse_abi_dict(self, data: dict) -> dict[int, AccessCodeSlotData]:
@@ -872,6 +862,13 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def _handle_lock_mq_response(self, raw: Any) -> None:
         """Process lockmqresponse field from websocket event."""
         if not raw:
+            return
+        if (
+            isinstance(raw, str)
+            and raw.count(",") == 2
+            and raw.rsplit(",", 1)[1].strip().upper() in {"1B", "21", "23"}
+        ):
+            # Diagnostic commands are handled by token-correlated capture listeners.
             return
 
         try:

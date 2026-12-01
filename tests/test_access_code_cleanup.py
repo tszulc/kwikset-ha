@@ -71,3 +71,33 @@ async def test_debug_logging_omits_raw_payloads(
     assert marker not in caplog.text
     assert "Private synthetic name" not in caplog.text
     assert "Real-time event for device" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("field", "command"),
+    [
+        ("accesscodebyindex", 0x1B),
+        ("accesscodeeight", 0x23),
+        ("accesscodesixtyfour", 0x21),
+    ],
+)
+async def test_diagnostic_reply_does_not_log_parse_failure(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    caplog: pytest.LogCaptureFixture,
+    field: str,
+    command: int,
+) -> None:
+    _, coordinator = await _setup_entry_with_device(hass, mock_api)
+    caplog.set_level(logging.DEBUG, logger="custom_components.kwikset")
+    raw = _frame(4) if command == 0x1B else (bytes([command, 33, 1]) + bytes(32)).hex()
+    coordinator.handle_realtime_event(
+        {
+            "deviceid": MOCK_DEVICE_ID,
+            field: raw,
+            "lockmqresponse": f"request-id,{raw},{command:X}",
+            "issyncsuccess": True,
+        }
+    )
+    assert "Could not parse" not in caplog.text
+    assert "Unsupported structured" not in caplog.text
