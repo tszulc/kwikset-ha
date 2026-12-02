@@ -22,12 +22,14 @@ from contextlib import suppress
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
+from logging import DEBUG
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import NoReturn
 from typing import TypedDict
 from typing import TypeVar
 
+from aiohttp import ClientResponse
 from aiokwikset import API
 from aiokwikset import AccessCodeResult  # type: ignore[attr-defined]
 from aiokwikset import AccessCodeSchedule  # type: ignore[attr-defined]
@@ -54,6 +56,7 @@ from .const import HISTORY_FETCH_TIMEOUT_SECONDS
 from .const import HISTORY_MAX_RETRY_ATTEMPTS
 from .const import LOGGER
 from .const import MAX_RETRY_ATTEMPTS
+from .const import RAW_PAYLOAD_LOGGER
 from .const import RETRY_DELAY_SECONDS
 from .const import WEBSOCKET_FIELD_DEVICE_STATUS
 
@@ -1273,14 +1276,45 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
-    async def get_firmware_info(self) -> dict[str, Any]:
-        """Read firmware information without changing device state."""
+    async def _async_log_cloud_diagnostic_error(self, response: ClientResponse) -> None:
+        """Capture opted-in error bodies before the client discards them."""
+        if response.status < 400 or RAW_PAYLOAD_LOGGER.level != DEBUG:
+            return
+        body = await response.text(errors="replace")
+        for token in (
+            self.api_client.id_token,
+            self.api_client.access_token,
+            self.api_client.refresh_token,
+        ):
+            if token:
+                body = body.replace(token, "<REDACTED>")
+        RAW_PAYLOAD_LOGGER.debug(
+            "SENSITIVE cloud diagnostic error for %s (HTTP %s), body: %r%s",
+            response.url.path.rsplit("/", 1)[-1],
+            response.status,
+            body[:4096],
+            " [truncated]" if len(body) > 4096 else "",
+        )
+
+    async def _async_get_cloud_diagnostic(self, path: str) -> dict[str, Any]:
+        """Keep optional response capture on the existing authenticated client."""
+        kwargs: dict[str, Any] = {}
+        if RAW_PAYLOAD_LOGGER.level == DEBUG:
+            # aiohttp caches the body so the client's JSON/error handling still runs.
+            kwargs["raise_for_status"] = self._async_log_cloud_diagnostic_error
         # shortcut: use the private helper until aiokwikset exposes this endpoint.
         return await self._api_call_with_retry(
             self.api_client._request,
             "get",
-            f"{API_BASE_URL}/prod_v1/devices_v2/{self.device_id}/firmware",
+            f"{API_BASE_URL}/prod_v1/{path}",
             reauth_on_failure=False,
+            **kwargs,
+        )
+
+    async def get_firmware_info(self) -> dict[str, Any]:
+        """Read firmware information without changing device state."""
+        return await self._async_get_cloud_diagnostic(
+            f"devices_v2/{self.device_id}/firmware"
         )
 
     async def get_firmware_update_status(self) -> dict[str, Any]:
@@ -1305,12 +1339,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
     async def get_product_info(self) -> dict[str, Any]:
         """Read product/sku information without changing device state."""
-        # shortcut: use the private helper until aiokwikset exposes this endpoint.
-        return await self._api_call_with_retry(
-            self.api_client._request,
-            "get",
-            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/productsku",
-            reauth_on_failure=False,
+        return await self._async_get_cloud_diagnostic(
+            f"devices/{self.device_id}/productsku"
         )
 
     async def async_capture_access_code_reply(
