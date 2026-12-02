@@ -82,6 +82,12 @@ async def test_unknown_update_flag_has_no_update_entity(
     assert entry.runtime_data.devices[MOCK_DEVICE_ID].firmware_update_available is None
     assert (
         er.async_get(hass).async_get_entity_id(
+            "update", DOMAIN, f"{MOCK_DEVICE_ID}_firmware"
+        )
+        is None
+    )
+    assert (
+        er.async_get(hass).async_get_entity_id(
             "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID}_firmware_update_available"
         )
         is None

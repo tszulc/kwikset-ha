@@ -30,6 +30,7 @@ from typing import NoReturn
 from typing import TypedDict
 from typing import TypeVar
 
+from aiohttp import ClientError
 from aiohttp import ClientResponse
 from aiohttp import ClientResponseError
 from aiokwikset import API
@@ -68,6 +69,11 @@ if TYPE_CHECKING:
 
 # Type variable for generic API call return type
 _T = TypeVar("_T")
+
+
+class FirmwareUpdateStartUncertainError(HomeAssistantError):
+    """The firmware request may have reached the server; do not resend it blindly."""
+
 
 # API response keys (avoid magic strings throughout the code)
 _KEY_DOOR_STATUS = "doorstatus"
@@ -1384,6 +1390,47 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             f"devices_v2/{self.device_id}/firmware",
             use_app_endpoint=use_app_endpoint,
         )
+
+    async def start_firmware_update(self) -> None:
+        """Send the APK's bodyless start command once, accepting empty replies."""
+        if self.firmware_update_available is not True:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="firmware_update_not_available",
+            )
+        await self.api_client.async_check_token()
+        session = self.api_client.websession
+        if session is None or not self.api_client.id_token:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="firmware_update_start_failed",
+            )
+        headers = self._cloud_diagnostic_headers()
+        headers["Authorization"] = f"Bearer {self.api_client.id_token}"
+        try:
+            # Bypass the JSON-only helper: this command must not be retried.
+            async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
+                async with session.post(
+                    f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/start-ota-update",
+                    headers=headers,
+                    allow_redirects=False,
+                ) as response:
+                    if 200 <= response.status < 300:
+                        return
+                    if response.status >= 500:
+                        raise FirmwareUpdateStartUncertainError(
+                            translation_domain=DOMAIN,
+                            translation_key="firmware_update_start_uncertain",
+                        )
+                    raise HomeAssistantError(
+                        translation_domain=DOMAIN,
+                        translation_key="firmware_update_start_failed",
+                    )
+        except (ClientError, TimeoutError) as err:
+            raise FirmwareUpdateStartUncertainError(
+                translation_domain=DOMAIN,
+                translation_key="firmware_update_start_uncertain",
+            ) from err
 
     async def get_firmware_update_status(self) -> dict[str, Any]:
         """Read firmware-update status without changing device state."""

@@ -606,7 +606,7 @@ These snapshots contain device-info responses, not a WebSocket event capture.
 Review diagnostics before sharing, since previously unknown API fields may contain
 personal information.
 
-### Cloud device and home diagnostics
+### Device metadata
 
 The SKU diagnostic sensor reads `sku` from the normal device-info response.
 The Firmware update available binary sensor uses `firmwareupdateavailable` and
@@ -615,6 +615,40 @@ refresh through existing device polling and become unknown when their fields
 are absent. The installed firmware remains in the device's information panel.
 These entities do not query the separate SKU catalog or firmware bundle API and
 do not offer firmware installation.
+
+### Firmware update entity (work in progress)
+
+Locks that report a recognized `firmwareupdateavailable` flag also get a
+**Firmware (work in progress)** update entity. Its installed version comes from
+`firmwarebundleversion` in normal device polling. When an update is offered,
+the target is explicitly labeled **Unknown (update available)**; the API has
+not yet provided a reliable target version. No version number is invented.
+The existing availability binary sensor remains available for automations.
+
+Selecting **Install** refreshes device information and checks availability again
+before sending the APK's bodyless `POST devices/{id}/start-ota-update` once.
+No firmware ZIP is downloaded or uploaded by this integration. The command uses
+the authenticated integration session and verified app/device headers. There is
+no automatic installation, command retry, redirect following, version selection,
+or backup support. The signed firmware-bundle URL is not stored in the entity.
+
+Progress reporting is incomplete: an accepted request stays pending until normal
+polling observes a changed installed version. No percentage or phase is inferred
+from the currently unvalidated OTA status fields. An empty status response or a
+cleared availability flag does not prove installation completed.
+
+A timeout, network error, or server error can hide an accepted start request.
+The entity marks that outcome uncertain and blocks further starts, preserving
+the pending guard across normal reloads/restarts when HA restore state is
+available. Check the Weiser/Kwikset app to complete or investigate a stalled
+update; pending status does not automatically clear after a timeout. A known
+HTTP rejection clears the guard. Skipping applies to the unknown-version label,
+so clear any skipped update in HA before checking for later offers.
+
+This feature has been tested against mocks and a local HTTP server, not a live
+firmware installation. The work-in-progress label is intentional.
+
+### Cloud device and home diagnostics
 
 These on-demand GET actions return the cloud JSON unchanged. They do not update
 sensors, change lock configuration, or start firmware updates. Endpoints were

@@ -65,6 +65,7 @@ PLATFORMS: list[Platform] = [
     Platform.LOCK,
     Platform.SENSOR,
     Platform.SWITCH,
+    Platform.UPDATE,
 ]
 DEVICE_DISCOVERY_INTERVAL = timedelta(minutes=5)
 

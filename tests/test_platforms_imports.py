@@ -462,7 +462,7 @@ class TestInitModuleImports:
         from custom_components.kwikset import PLATFORMS
 
         assert PLATFORMS is not None
-        assert len(PLATFORMS) == 5
+        assert len(PLATFORMS) == 6
 
 
 # =============================================================================

@@ -778,7 +778,7 @@ class TestPlatformsConstant:
     def test_platforms_count(self) -> None:
         """Test PLATFORMS includes all five entity platforms."""
         assert Platform.BINARY_SENSOR in PLATFORMS
-        assert len(PLATFORMS) == 5
+        assert len(PLATFORMS) == 6
 
 
 # =============================================================================
