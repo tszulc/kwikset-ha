@@ -50,6 +50,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .access_code_discovery import decode_access_code_slot
+from .const import APP_API_BASE_URL
 from .const import AUTH_CALL_TIMEOUT_SECONDS
 from .const import DOMAIN
 from .const import HISTORY_FETCH_TIMEOUT_SECONDS
@@ -1289,32 +1290,39 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             if token:
                 body = body.replace(token, "<REDACTED>")
         RAW_PAYLOAD_LOGGER.debug(
-            "SENSITIVE cloud diagnostic error for %s (HTTP %s), body: %r%s",
+            "SENSITIVE cloud diagnostic error for %s on %s (HTTP %s), body: %r%s",
             response.url.path.rsplit("/", 1)[-1],
+            response.url.host,
             response.status,
             body[:4096],
             " [truncated]" if len(body) > 4096 else "",
         )
 
-    async def _async_get_cloud_diagnostic(self, path: str) -> dict[str, Any]:
+    async def _async_get_cloud_diagnostic(
+        self, path: str, *, use_app_endpoint: bool = False
+    ) -> dict[str, Any]:
         """Keep optional response capture on the existing authenticated client."""
         kwargs: dict[str, Any] = {}
         if RAW_PAYLOAD_LOGGER.level == DEBUG:
             # aiohttp caches the body so the client's JSON/error handling still runs.
             kwargs["raise_for_status"] = self._async_log_cloud_diagnostic_error
+        base_url = APP_API_BASE_URL if use_app_endpoint else f"{API_BASE_URL}/prod_v1"
         # shortcut: use the private helper until aiokwikset exposes this endpoint.
         return await self._api_call_with_retry(
             self.api_client._request,
             "get",
-            f"{API_BASE_URL}/prod_v1/{path}",
+            f"{base_url}/{path}",
             reauth_on_failure=False,
             **kwargs,
         )
 
-    async def get_firmware_info(self) -> dict[str, Any]:
+    async def get_firmware_info(
+        self, *, use_app_endpoint: bool = False
+    ) -> dict[str, Any]:
         """Read firmware information without changing device state."""
         return await self._async_get_cloud_diagnostic(
-            f"devices_v2/{self.device_id}/firmware"
+            f"devices_v2/{self.device_id}/firmware",
+            use_app_endpoint=use_app_endpoint,
         )
 
     async def get_firmware_update_status(self) -> dict[str, Any]:
@@ -1337,10 +1345,13 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
-    async def get_product_info(self) -> dict[str, Any]:
+    async def get_product_info(
+        self, *, use_app_endpoint: bool = False
+    ) -> dict[str, Any]:
         """Read product/sku information without changing device state."""
         return await self._async_get_cloud_diagnostic(
-            f"devices/{self.device_id}/productsku"
+            f"devices/{self.device_id}/productsku",
+            use_app_endpoint=use_app_endpoint,
         )
 
     async def async_capture_access_code_reply(

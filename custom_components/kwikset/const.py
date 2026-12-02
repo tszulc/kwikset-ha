@@ -19,6 +19,9 @@ RAW_PAYLOAD_LOGGER = LOGGER.getChild("raw_payloads")
 # Domain identifier - must match manifest.json domain
 DOMAIN: Final = "kwikset"
 
+# APK-verified host for opt-in, read-only diagnostic comparisons.
+APP_API_BASE_URL: Final = "https://app-endpoint.prod.kwikset.com"
+
 # Configuration keys stored in config_entry.data
 # Note: We use HA's CONF_EMAIL, CONF_PASSWORD from homeassistant.const
 CONF_HOME_ID: Final = "conf_home_id"

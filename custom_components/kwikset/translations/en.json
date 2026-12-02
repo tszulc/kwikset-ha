@@ -374,6 +374,10 @@
                 "device_id": {
                     "name": "Device",
                     "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Query the mobile app API host instead of the default API host for this request only. Defaults to false."
                 }
             }
         },
@@ -404,6 +408,10 @@
                 "device_id": {
                     "name": "Device",
                     "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Query the mobile app API host instead of the default API host for this request only. Defaults to false."
                 }
             }
         },
