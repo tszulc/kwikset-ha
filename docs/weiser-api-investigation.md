@@ -36,6 +36,30 @@ The cloud `GET devices/{id}/accesscode` returned HTTP 403 in testing. The app
 declares create/edit/delete routes there, but a compatible list GET was not
 established. Keep the diagnostic action for investigating other devices/accounts.
 
+## Delete-message encoding
+
+Read-only inspection of the APK identified in the endpoint inventory traced
+`cs/b0.invokeSuspend` to the regular access-code deletion path:
+
+```text
+data = byteArrayOf(slot)
+record = Tlv8Record(TxCommand.DeleteDeviceAccess, data)
+message = Base64.encodeToString(record.toByteArray(), NO_WRAP)
+DELETE devices/{id}/accesscode with {"message": message}
+```
+
+`TxCommand.DeleteDeviceAccess` has value `05`. `Tlv8Record.toByteArray` emits the
+type byte, one-byte data length, then the data. For test slot 7 this is
+`05 01 07` (Base64 `BQEH`). The separate fingerprint branch adds an extra data
+byte; it is not used for keypad-code deletion.
+
+The `aiokwikset==0.7.3` helper instead emits `05 07` (Base64 `BQc=`), missing the
+TLV length byte. The integration now constructs the verified three-byte record
+directly, retaining the existing authenticated request helper, confirmation,
+and discovery flow. Payload tests cover slot boundaries and invalid values.
+This format is verified against the APK; successful deletion on the live lock
+still needs validation. No lock commands were sent during static inspection.
+
 ## Debugging and cleanup
 
 Normal integration debug logs omit full WebSocket payloads and raw code frames.
