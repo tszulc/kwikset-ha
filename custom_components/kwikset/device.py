@@ -14,6 +14,7 @@ Quality Scale:
 from __future__ import annotations
 
 import asyncio
+import base64
 import json
 from collections.abc import Awaitable
 from collections.abc import Callable
@@ -33,7 +34,6 @@ from aiokwikset import AccessCodeSchedule  # type: ignore[attr-defined]
 from aiokwikset import MqttCommandType  # type: ignore[attr-defined]
 from aiokwikset import parse_lock_mq_response  # type: ignore[attr-defined]
 from aiokwikset import parse_single_access_code_crc  # type: ignore[attr-defined]
-from aiokwikset.access_code import build_delete_message
 from aiokwikset.const import API_BASE_URL
 from aiokwikset.errors import ConnectionError as KwiksetConnectionError
 from aiokwikset.errors import RequestError
@@ -1620,12 +1620,14 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     async def delete_access_code(self, slot: int) -> dict[str, Any]:
         """Delete a single access code from the device."""
         assert self.api_client.device is not None
+        # The APK uses TLV8(type=05, length=01, slot); aiokwikset 0.7.3 omits length.
+        message = base64.b64encode(bytes([0x05, 0x01, slot])).decode("ascii")
         # The library's pre-check uses the unsupported cloud list GET.
         result = await self._async_access_code_mutation(
             self.api_client._request,
             "delete",
             f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/accesscode",
-            data=json.dumps({"message": build_delete_message(slot)}),
+            data=json.dumps({"message": message}),
         )
         LOGGER.debug(
             "Access-code delete submitted for %s slot %d", self.device_id, slot
