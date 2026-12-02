@@ -65,7 +65,7 @@ async def test_availability_version_sources(
         api = API(websession=session, id_token="synthetic")  # noqa: S106
         monkeypatch.setattr(api, "async_check_token", AsyncMock())
         coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass, api, "lock-id", "Test lock", 30, mock_config_entry
+            hass, api, "lock-id", "Test lock", 30, config_entry=mock_config_entry
         )
         coordinator._device_info = {**MOCK_DEVICE_INFO, "firmwareupdateavailable": True}
         result = await coordinator.get_firmware_update_availability()
@@ -89,7 +89,7 @@ async def test_polling_refreshes_target_and_discards_stale_metadata(
     api.device.get_device_history = AsyncMock(return_value={"data": []})
     api._request = AsyncMock(return_value={"otauavailable": True, "fwversion": "1.3.0"})
     coordinator = KwiksetDeviceDataUpdateCoordinator(
-        hass, api, "lock-id", "Test lock", 30, mock_config_entry
+        hass, api, "lock-id", "Test lock", 30, config_entry=mock_config_entry
     )
     await coordinator.async_config_entry_first_refresh()
     assert coordinator.firmware_target_version == "1.3.0"
@@ -138,7 +138,7 @@ async def test_optional_lookup_timeout_preserves_lock_state(
         lambda seconds: original_timeout(0.001 if seconds == 5 else seconds),
     )
     coordinator = KwiksetDeviceDataUpdateCoordinator(
-        hass, api, "lock-id", "Test lock", 30, mock_config_entry
+        hass, api, "lock-id", "Test lock", 30, config_entry=mock_config_entry
     )
     await coordinator.async_config_entry_first_refresh()
     assert coordinator.last_update_success
