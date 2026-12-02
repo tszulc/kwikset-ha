@@ -153,6 +153,29 @@ entities use those fields instead. Signed download query strings are not retaine
 
 ## APK source locations
 
+### Latest-version discovery
+
+The no-update dialog opened from Lock Settings does not perform an independent
+latest-version lookup: `hp/e0.java` checks the availability flag and inserts
+the cached `getBundleFwRevision()` value into `fw_is_up_to_date_description`.
+
+Two additional metadata sources exist in this APK:
+
+- `GET devices/{id}/otau` (`checkOtauAvailability`) returns
+  `OtauAvailabilityResponse` with required boolean `otauavailable` and optional
+  string `fwversion`, confirmed by its serializer. This differs from
+  `devices/{id}/otau/status`, which carries update progress.
+- `VersionResponseInterceptor` reads `x-fw-ver` from responses, calls
+  `upsertLatestFirmwareVersion(lockId, value)` on the firmware cache, and updates
+  `UpdateManager.setLatestFirmwareVersion`. The identically named request header
+  carries the installed version; request and response roles differ.
+
+The integration validates these values as dotted hexadecimal versions, prefers
+the availability body over a successful-response header, and keeps installed
+firmware separate. Unknown or installed-equal targets retain the work-in-progress
+label when the device still reports an update. Live target-version discovery
+still needs validation; tests use synthetic responses and a local server.
+
 Paths below are relative to JADX's `sources/` output; extracted APK and Java
 files are temporary inspection artifacts, not repository dependencies.
 

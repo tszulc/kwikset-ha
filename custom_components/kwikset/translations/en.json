@@ -546,6 +546,20 @@
                     "description": "Seconds to wait per slot after its HTTP acknowledgement (1–30; default 5)."
                 }
             }
+        },
+        "get_firmware_update_availability": {
+            "name": "Get firmware update availability",
+            "description": "Query firmware availability and cache a validated target version. Returns the raw response; does not start an update or create a positive availability flag.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Query the mobile app API host instead of the default API host for this request only. Defaults to false."
+                }
+            }
         }
     },
     "config": {
@@ -924,6 +938,9 @@
         },
         "firmware_update_start_blocked": {
             "message": "An update is already pending, or a specific version/backup was requested. This experimental entity supports only starting the currently offered update."
+        },
+        "get_firmware_update_availability_failed": {
+            "message": "Firmware availability query failed ({error_detail})."
         }
     },
     "issues": {

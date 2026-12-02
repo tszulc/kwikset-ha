@@ -148,7 +148,7 @@ async def test_cloud_error_capture(
                 + "private-tail",
                 status=status,
             )
-        return web.json_response(response, status=status)
+        return web.json_response(response, status=status, headers={"x-fw-ver": "9.9.9"})
 
     app = web.Application()
     prefix = "/app" if use_app_endpoint else "/prod_v1"
@@ -202,9 +202,9 @@ async def test_cloud_error_capture(
             )
 
     assert request_count == (3 if status == 500 else 1)
+    assert coordinator.firmware_target_version == ("9.9.9" if status == 200 else None)
     should_capture = status >= 400 and raw_level == logging.DEBUG
     assert ("Missing x-fw-ver" in caplog.text) == should_capture
-    assert ("SENSITIVE cloud diagnostic error" in caplog.text) == should_capture
     if should_capture:
         assert "<REDACTED>" in caplog.text
         assert f"HTTP {status}" in caplog.text

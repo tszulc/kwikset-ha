@@ -66,6 +66,7 @@ from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
 from .const import SERVICE_GET_FIRMWARE_INFO
+from .const import SERVICE_GET_FIRMWARE_UPDATE_AVAILABILITY
 from .const import SERVICE_GET_FIRMWARE_UPDATE_STATUS
 from .const import SERVICE_GET_HOME_FEATURE_SUPPORT
 from .const import SERVICE_GET_PRODUCT_INFO
@@ -1099,6 +1100,27 @@ async def async_handle_get_firmware_info(
         ) from err
 
 
+async def async_handle_get_firmware_update_availability(
+    hass: HomeAssistant, call: ServiceCall
+) -> ServiceResponse:
+    """Return availability/target metadata and cache its validated version."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    try:
+        result = await coordinator.get_firmware_update_availability(
+            use_app_endpoint=call.data["use_app_endpoint"]
+        )
+    except Exception as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="get_firmware_update_availability_failed",
+            translation_placeholders={
+                "error_detail": _access_code_query_error_detail(err)
+            },
+        ) from err
+    coordinator.async_update_listeners()
+    return result
+
+
 async def async_handle_get_firmware_update_status(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
@@ -1385,6 +1407,12 @@ async def async_handle_set_autolock(
 # =============================================================================
 
 _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
+    (
+        SERVICE_GET_FIRMWARE_UPDATE_AVAILABILITY,
+        SERVICE_CLOUD_DIAGNOSTIC_SCHEMA,
+        async_handle_get_firmware_update_availability,
+        SupportsResponse.ONLY,
+    ),
     (
         SERVICE_DISCOVER_ACCESS_CODES,
         SERVICE_DISCOVER_ACCESS_CODES_SCHEMA,

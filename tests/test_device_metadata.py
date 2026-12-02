@@ -56,7 +56,8 @@ async def test_metadata_entities_update_from_device_info(
     await hass.async_block_till_done()
     assert hass.states.get(sku_id).state == "unknown"
     assert hass.states.get(update_id).state == "unknown"
-    mock_api._request.assert_not_called()
+    assert len(mock_api._request.call_args_list) == 1
+    assert mock_api._request.call_args.args[1].endswith("/otau")
     coordinator.async_set_update_error(RuntimeError("offline"))
     await hass.async_block_till_done()
     assert hass.states.get(sku_id).state == "unavailable"
