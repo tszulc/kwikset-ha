@@ -55,13 +55,22 @@ A custom Home Assistant integration for [Kwikset Smart Locks](https://www.kwikse
 
 ### Lock Control
 - **Lock/Unlock**: Control your Kwikset smart locks remotely
-- **Real-time Status**: View lock state (locked/unlocked) with automatic polling
+- **Live Status**: Receive cloud WebSocket state updates with polling as a fallback
 - **Battery Monitoring**: Track battery percentage with low battery alerts
 
 ### Device Settings
 - **LED Indicator**: Toggle the LED status light on/off
 - **Audio Feedback**: Enable/disable keypad sounds
 - **Secure Screen**: Control the secure screen display mode
+- **Autolock**: Toggle automatic locking and configure its supported delay
+
+### Access and History
+- **Access Codes**: Create, edit, enable, disable, and delete individual keypad codes, with WebSocket confirmation for create/edit/delete
+- **Code Schedules**: Submit all-day, date-range, weekly, and one-time access schedules; compatibility beyond the validated programming flows still needs testing
+- **Code Discovery**: Discover observed slot names and occupancy without retrieving PINs; counts are last-known lower bounds
+- **Lock History**: Last-event sensors and lock/unlock/jam events use cloud history, including user and method when supplied
+- **Shared Users**: List, invite, update, and remove home members separately from keypad codes
+- **Device Metadata**: Physical door position on supported locks, SKU, firmware availability, and an experimental firmware update entity
 
 ### Smart Features
 - **Multi-Home Support**: Configure multiple Kwikset homes in a single HA instance
@@ -74,49 +83,45 @@ A custom Home Assistant integration for [Kwikset Smart Locks](https://www.kwikse
 
 | Mode | Description | Polling Interval |
 |------|-------------|------------------|
-| Cloud Polling | Connects via Kwikset cloud API | 15-60 seconds (configurable) |
+| Cloud WebSocket + Polling | Receives device events through the Kwikset cloud and polls for history/status | 30–900 seconds (configurable); 900-second heartbeat on locks without door sensing while WebSocket is connected |
 
-> **Note**: This integration uses cloud polling only. Local/Bluetooth control is not supported as Kwikset does not provide a local API.
+> **Note**: This integration requires the cloud. Direct local/Bluetooth control is not implemented.
 
 ---
 
 ## 🔐 Supported Devices
 
-This integration supports Kwikset smart locks that are compatible with the Kwikset app:
+Locks must be reachable through the Kwikset/Weiser cloud account and assigned to
+a home. Feature support varies by model and firmware; a route appearing in the
+APK does not establish compatibility. Direct Bluetooth, HomeKit, Z-Wave, and
+Zigbee connections are not implemented by this integration.
 
-| Product Line | Models | Features |
-|--------------|--------|----------|
-| **Halo Series** | Halo, Halo Touch | WiFi, Fingerprint (Touch) |
-| **Aura Series** | Aura | Bluetooth + WiFi Bridge |
-| **Obsidian** | Obsidian | Bluetooth + WiFi Bridge |
-| **Premis** | Premis | HomeKit, Bluetooth |
-| **SmartCode** | 916, 914, 913 | Z-Wave/Zigbee (via Kwikset app) |
-
-> **Compatibility**: Any lock that can be controlled via the [Kwikset iOS/Android app](https://www.kwikset.com/smart-locks/app) should work with this integration.
-
-### Verified Working Models
+### Reported Working Models
 - Kwikset Halo Touch (WiFi + Fingerprint)
 - Kwikset Halo (WiFi)
-- Kwikset Aura (Bluetooth + WiFi Bridge)
+- Weiser Halo Select (live access-code create/edit/delete, discovery, and firmware-bundle lookup validated; other models/firmware need separate validation)
 
 ---
 
 ## 📡 Data Updates
 
-This integration uses **cloud polling** to fetch device status from the Kwikset cloud API.
+This integration uses **cloud WebSocket events and polling**. Events update supplied
+state fields; polling fetches device information and event history and reconciles
+missed changes.
 
 ### Polling Behavior
 
 | Aspect | Details |
 |--------|---------|
 | **Default Interval** | 30 seconds |
-| **Configurable Range** | 15-60 seconds |
-| **Update Method** | Cloud polling via Kwikset API |
+| **Configurable Range** | 30–900 seconds |
+| **Update Method** | Cloud WebSocket events with REST polling |
+| **Connected Heartbeat** | 900 seconds for locks without door sensing; supported door sensors retain the configured polling interval |
 | **Device Discovery** | Every 5 minutes (automatic) |
 
 ### How It Works
 
-1. **State Polling**: The integration polls the Kwikset cloud API at your configured interval (default: 30 seconds) to fetch the current lock state, battery level, and settings.
+1. **State Updates**: WebSocket events update lock state, battery, and settings when supplied. Polling fetches device information and history. Locks without door sensing use a 900-second polling heartbeat while connected; door-sensor locks retain the configured interval (default: 30 seconds). A disconnect restores configured polling; reconnecting also requests a catch-up refresh.
 
 2. **Command Execution**: When you lock/unlock via Home Assistant, the command is sent to the Kwikset cloud, which then relays it to your lock over WiFi. The UI immediately shows "Locking" or "Unlocking" state for instant feedback.
 
@@ -130,18 +135,18 @@ When you issue a lock or unlock command, the integration uses **optimistic state
 
 1. **Instant Feedback**: The lock shows "Locking" or "Unlocking" state immediately after you click the button
 2. **API Confirmation**: The actual command is sent to the Kwikset cloud and executed on the lock
-3. **State Verification**: The integration polls the API to confirm the final state
+3. **State Verification**: Cloud events and polling reconcile the final state
 4. **Timeout Protection**: If the API doesn't respond within 30 seconds, the optimistic state resets
 
 This provides a responsive user experience while maintaining accurate state representation.
 
 ### Latency Considerations
 
-- **State Updates**: Lock state changes made locally (keypad, fingerprint, physical key) may take up to your polling interval to appear in Home Assistant.
+- **State Updates**: WebSocket delivery can reduce latency, but missing or delayed fields wait for polling. Door position can be delayed even while connected.
 - **Command Latency**: Lock/unlock commands typically execute within 2-5 seconds, depending on your lock's WiFi connection.
-- **No Push Updates**: The Kwikset API does not support push notifications, so all updates rely on polling.
+- **History Updates**: WebSocket messages do not contain full event history. A detected lock-state change requests a REST history refresh, which can be slow or unavailable.
 
-> **Tip**: If you need faster status updates, reduce the polling interval to 15 seconds. This increases API requests but provides more responsive state updates.
+> **Tip**: The minimum polling interval is 30 seconds. Lower intervals increase API traffic; locks without door sensing use the connected heartbeat while WebSocket is active.
 
 ---
 
@@ -155,17 +160,18 @@ This section describes known limitations of the integration (not bugs).
 |------------|-------------|
 | **Cloud-Only** | No local control available. All communication goes through Kwikset's cloud servers. |
 | **Unofficial API** | This integration uses an undocumented API that Kwikset may change without notice. |
-| **No Push Updates** | The API doesn't support real-time push notifications. All updates rely on polling. |
-| **Rate Limiting** | Excessive API calls may be rate-limited by Kwikset. Keep polling interval ≥15 seconds. |
+| **Partial Push Updates** | WebSocket events supply some state fields; REST polling is still required for history and reconciliation. |
+| **Rate Limiting** | Excessive API calls may be rate-limited by Kwikset. The minimum polling interval is 30 seconds. |
 
 ### Feature Limitations
 
 | Limitation | Description |
 |------------|-------------|
-| **No User Codes** | Managing user access codes is not supported. Use the Kwikset app for this. |
-| **No Access Logs** | Access history/event logs are not available through the API. |
-| **No Scheduling** | Built-in lock schedules cannot be managed. Use Home Assistant automations instead. |
-| **No Bluetooth** | Direct Bluetooth communication is not supported; WiFi bridge is required. |
+| **Incomplete Code Inventory** | Single-code management works on the tested Weiser Halo Select. The cloud list returned HTTP 403; discovery reports last-known observed slots, not a guaranteed total or discovered PINs. Bulk deletion remains disabled. |
+| **History Availability** | History is supported through the cloud API, but responses can be slow or fail. Last-event sensors retain cached values when history cannot be fetched. |
+| **Schedule Validation** | Access-code actions support schedules, but not every schedule/model/firmware combination has been validated live. |
+| **Firmware Updates** | The update entity remains work in progress; starting an installation and tracking its completion have not been validated on a live update. |
+| **No Bluetooth** | Direct Bluetooth communication is not implemented; locks must be reachable through the cloud account. |
 | **No HomeKit Sync** | HomeKit-paired locks must still use cloud API; HomeKit state is not synced. |
 
 ### Device Limitations
@@ -279,9 +285,9 @@ After setup, you can configure the integration options by going to **Settings** 
 
 | Option | Description | Default | Range |
 |--------|-------------|---------|-------|
-| **Polling interval** | How often to poll the Kwikset cloud for device status updates. Lower values provide faster status updates but increase API requests. Higher values reduce API load but status updates will be less frequent. | 30 seconds | 15-60 seconds |
+| **Polling interval** | Polling interval when WebSocket is unavailable, and for supported door sensors even while connected. Other connected locks use a 900-second heartbeat. | 30 seconds | 30–900 seconds |
 
-> **Tip**: A 30-second polling interval is recommended for most users. Reduce to 15 seconds if you need faster feedback, or increase to 60 seconds if you rarely check lock status remotely.
+> **Tip**: Use 30 seconds for the fastest supported polling. Increasing the interval reduces cloud requests and delays polling-based state/history updates.
 
 ### Multiple Homes
 
