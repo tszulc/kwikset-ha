@@ -891,7 +891,7 @@ logger:
     aiokwikset: warning
 ```
 
-### Temporary raw WebSocket logging
+### Temporary raw WebSocket and HTTP error logging
 
 For protocol debugging, explicitly enable the sensitive logger in Tools → Actions
 (Developer Tools on older HA versions) after installing this build:
@@ -907,6 +907,20 @@ cannot decode. It can expose PINs encoded as hex, names, email addresses, and
 operation tokens. Keep captures private and redact before sharing. Ordinary
 `custom_components.kwikset: debug` does not enable raw payload logging: the child
 logger must be explicitly set to `debug`.
+
+The same opt-in also captures HTTP error response bodies from
+`kwikset.get_firmware_info` and `kwikset.get_product_info`. Enable it, rerun the
+failing action, then look for `SENSITIVE cloud diagnostic error` in the HA logs.
+The entry contains the endpoint name, HTTP status, and up to 4096 characters
+of the response body; longer bodies are marked `[truncated]`. Non-JSON error
+responses are captured too. Existing retries may produce repeated entries.
+
+HTTP capture does not print request/response headers or successful response
+bodies. Known ID tokens, access tokens, and refresh tokens are replaced with
+`<REDACTED>` in the body. Other personal information or secrets echoed by the
+server may still appear, so review and redact before sharing. Action results,
+authentication, and retry behavior are unchanged. This diagnostic capture does
+not add the device headers or switch API hosts.
 
 Turn it off after capturing the event:
 
