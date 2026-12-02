@@ -39,6 +39,9 @@ established. Keep the diagnostic action for investigating other devices/accounts
 ## Debugging and cleanup
 
 Normal integration debug logs omit full WebSocket payloads and raw code frames.
+For temporary capture, the separate `custom_components.kwikset.raw_payloads` logger
+can be explicitly set to `debug`; inherited component debug logging is insufficient.
+Set it back to `warning` after capturing. Raw logs may contain PINs and personal data.
 Use the existing response-returning actions when raw data is needed, and redact
 before sharing: hex can encode PINs and personal names. Diagnostics are not
 removed just because discovery works.

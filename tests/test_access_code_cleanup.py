@@ -101,3 +101,22 @@ async def test_diagnostic_reply_does_not_log_parse_failure(
     )
     assert "Could not parse" not in caplog.text
     assert "Unsupported structured" not in caplog.text
+
+
+async def test_raw_logging_requires_explicit_opt_in_and_can_be_disabled(
+    hass: HomeAssistant, mock_api: MagicMock, caplog: pytest.LogCaptureFixture
+) -> None:
+    await _setup_entry_with_device(hass, mock_api)
+    caplog.set_level(logging.DEBUG, logger="custom_components.kwikset")
+    caplog.set_level(logging.DEBUG, logger="custom_components.kwikset.raw_payloads")
+    callback = mock_api.subscriptions.set_callback.call_args.args[0]
+    event = {"deviceid": MOCK_DEVICE_ID, "lockmqresponse": "synthetic-raw-marker"}
+    callback("onManageDevice", {"onManageDevice": event})
+    assert "SENSITIVE raw WebSocket payload" in caplog.text
+    assert "synthetic-raw-marker" in caplog.text
+    caplog.clear()
+    caplog.set_level(logging.WARNING, logger="custom_components.kwikset.raw_payloads")
+    caplog.set_level(logging.DEBUG, logger="custom_components.kwikset")
+    callback("onManageDevice", {"onManageDevice": event})
+    assert "synthetic-raw-marker" not in caplog.text
+    assert "Real-time event for device" in caplog.text

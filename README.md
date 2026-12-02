@@ -876,6 +876,35 @@ logger:
     aiokwikset: warning
 ```
 
+### Temporary raw WebSocket logging
+
+For protocol debugging, explicitly enable the sensitive logger in Tools → Actions
+(Developer Tools on older HA versions) after installing this build:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.kwikset.raw_payloads: debug
+```
+
+This prints complete known-device WebSocket payloads, including fields the parser
+cannot decode. It can expose PINs encoded as hex, names, email addresses, and
+operation tokens. Keep captures private and redact before sharing. Ordinary
+`custom_components.kwikset: debug` does not enable raw payload logging: the child
+logger must be explicitly set to `debug`.
+
+Turn it off after capturing the event:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.kwikset.raw_payloads: warning
+```
+
+These runtime logger settings require no restart. They are not persisted by this
+integration. If you explicitly enabled the raw logger in your logger configuration,
+remove that entry or set it to `warning` there as well.
+
 ### Getting Help
 
 1. Check the [GitHub Issues](https://github.com/explosivo22/kwikset-ha/issues) for known problems

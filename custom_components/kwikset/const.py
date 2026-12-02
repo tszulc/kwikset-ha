@@ -14,6 +14,7 @@ from typing import Final
 
 # Integration logger - uses package name for proper log filtering
 LOGGER = logging.getLogger(__package__)
+RAW_PAYLOAD_LOGGER = LOGGER.getChild("raw_payloads")
 
 # Domain identifier - must match manifest.json domain
 DOMAIN: Final = "kwikset"

@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from dataclasses import field
 from datetime import timedelta
+from logging import DEBUG
 from typing import Any
 
 from aiokwikset import API
@@ -48,6 +49,7 @@ from .const import DOMAIN
 from .const import LOGGER
 from .const import MAX_REFRESH_INTERVAL
 from .const import MIN_REFRESH_INTERVAL
+from .const import RAW_PAYLOAD_LOGGER
 from .const import STORAGE_KEY
 from .const import STORAGE_VERSION
 from .const import WEBSOCKET_EVENT_MANAGE_DEVICE
@@ -321,6 +323,11 @@ async def _async_setup_websocket(
         LOGGER.debug(
             "Real-time event for device %s (%d fields)", device_id, len(payload)
         )
+        # Require explicit opt-in; inherited component DEBUG must not expose codes.
+        if RAW_PAYLOAD_LOGGER.level == DEBUG:
+            RAW_PAYLOAD_LOGGER.debug(
+                "SENSITIVE raw WebSocket payload for device %s: %r", device_id, payload
+            )
         coordinator.handle_realtime_event(payload)
 
     client.subscriptions.set_callback(_handle_realtime_event)
