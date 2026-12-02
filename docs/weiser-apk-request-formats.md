@@ -139,9 +139,10 @@ Firmware versions accept dotted hexadecimal components; numeric headers accept
 up to ten decimal digits and are normalized to decimal strings.
 
 The provided Halo Select diagnostics establish all three lock values are
-available, and product ID 22 uses the product-variant branch. Successful live
-requests with these headers still need validation. The implementation does not
-fabricate phone headers, add secondary authorization, or change other actions.
+available, and product ID 22 uses the product-variant branch. The subsequent
+live results below validate firmware-bundle retrieval for this lock. The
+implementation does not fabricate phone headers, add secondary authorization,
+or change other actions.
 
 The subsequent live test succeeded for firmware information after adding those
 headers, returning a signed download URL for bundle `04.01.94.12`, matching the
@@ -151,9 +152,7 @@ and product/SKU still returned `SKU_NOT_FOUND` on both hosts. Device information
 already supplies the SKU and explicit firmware-availability flag; normal metadata
 entities use those fields instead. Signed download query strings are not retained.
 
-## APK source locations
-
-### Latest-version discovery
+## Latest-version discovery
 
 The no-update dialog opened from Lock Settings does not perform an independent
 latest-version lookup: `hp/e0.java` checks the availability flag and inserts
@@ -173,8 +172,26 @@ Two additional metadata sources exist in this APK:
 The integration validates these values as dotted hexadecimal versions, prefers
 the availability body over a successful-response header, and keeps installed
 firmware separate. Unknown or installed-equal targets retain the work-in-progress
-label when the device still reports an update. Live target-version discovery
-still needs validation; tests use synthetic responses and a local server.
+label when the device still reports an update. The no-update availability path
+is now validated on the tested lock. Discovery of a target version during a real
+update offer and firmware installation still need live validation.
+
+### Live no-update validation (2026-12-02)
+
+The deployed availability action returned only `otauavailable: false`.
+The update entity reported `state: off`, installed and latest versions both
+`04.01.94.12`, `in_progress: false`, and `reported_target_version: null`.
+Neither the availability body nor the captured response header supplied a
+validated target. Latest matching installed represents the no-update state;
+it is not an independently discovered target version.
+
+The SKU sensor reports `9GED98000-001` from normal device information. The
+separate SKU lookup still returns `SKU_NOT_FOUND` on both API hosts, now once per
+explicit request. The OTA progress endpoint remains empty. Retain the diagnostic
+actions and the update entity's work-in-progress label until an actual offered
+version, installation, and device-side progress have been validated.
+
+## APK source locations
 
 Paths below are relative to JADX's `sources/` output; extracted APK and Java
 files are temporary inspection artifacts, not repository dependencies.
