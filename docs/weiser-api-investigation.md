@@ -27,9 +27,11 @@ All existing cloud diagnostic and indexed CRC actions remain available.
 
 ## Integration boundaries
 
-Only explicit discovery validates and persists confirmed slot names/occupancy.
-Stored HA-managed entries take precedence. Unknown and unavailable replies
-preserve last-known entries; app-side deletions may therefore leave stale counts.
+Discovery validates observed slot names/occupancy independently of saved HA
+programming metadata. Unavailable slots are excluded from the observed count
+without deleting saved metadata. Unknown replies preserve previous observations;
+unscanned slots remain last-known until refreshed. Confirmed programming actions
+refresh the affected slot (or indexes 0–15 for unresolved automatic assignment).
 Home shared users are separate from named keypad codes.
 
 The cloud `GET devices/{id}/accesscode` returned HTTP 403 in testing. The app
@@ -57,8 +59,32 @@ The `aiokwikset==0.7.3` helper instead emits `05 07` (Base64 `BQc=`), missing th
 TLV length byte. The integration now constructs the verified three-byte record
 directly, retaining the existing authenticated request helper, confirmation,
 and discovery flow. Payload tests cover slot boundaries and invalid values.
-This format is verified against the APK; successful deletion on the live lock
-still needs validation. No lock commands were sent during static inspection.
+This format is verified against the APK and a successful live deletion: the lock
+returned command `19`, confirmation completed, and the code disappeared from the
+Weiser app. No lock commands were sent during static inspection.
+
+## Live validation (2026-12-02)
+
+The following results were reported for a Halo Select managed through Weiser.
+They do not establish compatibility with every lock, firmware, schedule, or code
+length.
+
+| Flow | Observed result |
+| --- | --- |
+| Create | WebSocket command `11` confirmed automatic assignment to slot 7; discovery completed. |
+| Edit | WebSocket command `15` confirmed; discovery completed and the updated PIN worked. |
+| Delete | Corrected TLV8 message produced WebSocket command `19`; discovery completed and Weiser removed the code. |
+| Reload | Count and slot observations persisted. |
+| App-side changes | Discovery observed a disposable code appear and then disappear after app-side deletion. |
+| Status GET | A create query returned message `030107`; an edit query returned an empty message. Earlier attempts returned HTTP 400. |
+
+The create status message agrees with the programming acknowledgement: schedule
+type `03`, enabled byte `01`, and slot `07`. An empty status message is not proof
+of failure: the tested edit was confirmed over WebSocket and worked on the lock.
+The cause of the intermittent HTTP 400 responses and any status-retention window
+remain unresolved. Quote operation tokens to preserve leading zeroes. The status
+action remains useful for diagnosis; programming confirmation uses token-matched
+WebSocket success flags.
 
 ## Debugging and cleanup
 
@@ -91,3 +117,15 @@ steps are separate from installing or merging the integration.
   735 tests and 14 warnings; Mypy passed for the changed source modules.
 - Verified action handlers, schemas, and constants match the base branch.
   Phone certificates, VPN tunnels, and debugging authorizations were not changed.
+
+## Follow-up cleanup (2026-12-02)
+
+- Removed 25 reviewed temporary paths: investigation test/lint logs, a backup
+  checkout, and the disposable test virtual environment. APK/Android inspection
+  tools had already been removed and the temporary ADB server stopped.
+- Removed the local branches for merged PRs #12–#14. Remote branches, user-provided
+  attachments, diagnostic actions, and regression tests remain untouched.
+- Retained opt-in raw payload logging and its enable/disable documentation.
+  No live HA logging settings or phone settings were changed by this cleanup.
+- The last full automated run passed 759 tests with 14 warnings. This follow-up
+  changes documentation only; tests were not rerun after removing the environment.
