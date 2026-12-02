@@ -565,11 +565,13 @@ async def async_handle_create_access_code(
     schedule = _build_schedule(data)
 
     try:
-        result = await coordinator.create_access_code(
-            code=code,
-            name=name,
-            schedule=schedule,
-            slot=slot,
+        result = await coordinator.async_confirm_access_code_operation(
+            lambda: coordinator.create_access_code(
+                code=code,
+                name=name,
+                schedule=schedule,
+                slot=slot,
+            )
         )
     except HomeAssistantError:
         raise
@@ -580,26 +582,33 @@ async def async_handle_create_access_code(
         ) from err
 
     LOGGER.info(
-        "Access code '%s' created on %s (token=%s)",
-        name,
+        "Access-code create outcome for %s: %s",
         coordinator.device_name,
-        result.token,
+        result["status"],
     )
-
-    # Persist access code metadata to tracking store
-    await coordinator.async_track_access_code(
-        slot=slot,
-        name=name,
-        code=code,
-        schedule_type=data["schedule_type"],
-        enabled=True,
-    )
-
-    return {
-        "token": result.token,
+    response = {
+        "token": result["token"],
         "slot": slot,
         "name": name,
+        "status": result["status"],
+        "confirmation_command": result.get("command"),
     }
+    if result["status"] != "confirmed":
+        return response
+    actual_slot = slot if slot > 0 else (result["assigned_slot"] or 0)
+    if actual_slot > 0:
+        await coordinator.async_track_access_code(
+            slot=actual_slot,
+            name=name,
+            code=code,
+            schedule_type=data["schedule_type"],
+            enabled=True,
+        )
+    response["slot"] = actual_slot
+    response[
+        "discovery_status"
+    ] = await coordinator.async_refresh_access_code_inventory(actual_slot)
+    return response
 
 
 async def async_handle_edit_access_code(
@@ -616,11 +625,13 @@ async def async_handle_edit_access_code(
     schedule = _build_schedule(data)
 
     try:
-        result = await coordinator.edit_access_code(
-            code=code,
-            name=name,
-            schedule=schedule,
-            slot=slot,
+        result = await coordinator.async_confirm_access_code_operation(
+            lambda: coordinator.edit_access_code(
+                code=code,
+                name=name,
+                schedule=schedule,
+                slot=slot,
+            )
         )
     except HomeAssistantError:
         raise
@@ -631,26 +642,31 @@ async def async_handle_edit_access_code(
         ) from err
 
     LOGGER.info(
-        "Access code '%s' edited on %s slot %d",
-        name,
-        coordinator.device_name,
-        slot,
+        "Access-code edit outcome for %s: %s", coordinator.device_name, result["status"]
     )
-
-    # Persist updated access code metadata
-    await coordinator.async_track_access_code(
-        slot=slot,
-        name=name,
-        code=code,
-        schedule_type=data["schedule_type"],
-        enabled=True,
-    )
-
-    return {
-        "token": result.token,
+    response = {
+        "token": result["token"],
         "slot": slot,
         "name": name,
+        "status": result["status"],
+        "confirmation_command": result.get("command"),
     }
+    if result["status"] != "confirmed":
+        return response
+    actual_slot = slot if slot > 0 else (result["assigned_slot"] or 0)
+    if actual_slot > 0:
+        await coordinator.async_track_access_code(
+            slot=actual_slot,
+            name=name,
+            code=code,
+            schedule_type=data["schedule_type"],
+            enabled=True,
+        )
+    response["slot"] = actual_slot
+    response[
+        "discovery_status"
+    ] = await coordinator.async_refresh_access_code_inventory(actual_slot)
+    return response
 
 
 async def async_handle_disable_access_code(
@@ -759,7 +775,9 @@ async def async_handle_delete_access_code(
 
     # The local count can omit app-created codes; let the cloud validate deletion.
     try:
-        await coordinator.delete_access_code(slot=slot)
+        result = await coordinator.async_confirm_access_code_operation(
+            lambda: coordinator.delete_access_code(slot=slot)
+        )
     except HomeAssistantError:
         raise
     except Exception as err:
@@ -769,15 +787,23 @@ async def async_handle_delete_access_code(
         ) from err
 
     LOGGER.info(
-        "Access code slot %d deleted on %s",
-        slot,
+        "Access-code delete outcome for %s: %s",
         coordinator.device_name,
+        result["status"],
     )
-
-    # Remove from tracking store
+    response = {
+        "slot": slot,
+        "token": result["token"],
+        "status": result["status"],
+        "confirmation_command": result.get("command"),
+    }
+    if result["status"] != "confirmed":
+        return response
     await coordinator.async_remove_access_code(slot=slot)
-
-    return {"slot": slot}
+    response[
+        "discovery_status"
+    ] = await coordinator.async_refresh_access_code_inventory(slot)
+    return response
 
 
 async def async_handle_delete_all_access_codes(

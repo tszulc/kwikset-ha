@@ -57,6 +57,8 @@ from .conftest import MOCK_HOME_ID
 async def _setup_entry_with_device(
     hass: HomeAssistant,
     mock_api: MagicMock,
+    *,
+    confirm_mutations: bool = True,
 ) -> tuple[str, MagicMock]:
     """Set up a config entry and return (ha_device_id, coordinator).
 
@@ -94,7 +96,29 @@ async def _setup_entry_with_device(
     )
     assert device_entry is not None
 
+    if not isinstance(mock_api._request, AsyncMock):
+        mock_api._request = AsyncMock(
+            return_value={"data": [{"token": "mock_token_abc123"}]}
+        )
+
     coordinator = entry.runtime_data.devices[MOCK_DEVICE_ID]
+
+    if confirm_mutations:
+        # Delegation tests isolate confirmation; dedicated tests use the real waiter.
+        async def confirmed(query):
+            result = await query()
+            return {
+                "token": getattr(result, "token", "mock_token_abc123"),
+                "status": "confirmed",
+                "assigned_slot": 0,
+            }
+
+        coordinator.async_confirm_access_code_operation = AsyncMock(
+            side_effect=confirmed
+        )
+        coordinator.async_refresh_access_code_inventory = AsyncMock(
+            return_value="completed"
+        )
 
     return device_entry.id, coordinator
 
@@ -738,8 +762,10 @@ class TestDeleteAccessCode:
             slot=3, name="HA test code", code="1234", schedule_type="all_day"
         )
         assert coordinator.total_access_codes == 1
-        mock_api.device.delete_access_code = AsyncMock(return_value={})
-        mock_api.device.get_access_codes = AsyncMock(side_effect=RequestError("HTTP 403"))
+        mock_api._request = AsyncMock(return_value={})
+        mock_api.device.get_access_codes = AsyncMock(
+            side_effect=RequestError("HTTP 403")
+        )
 
         await hass.services.async_call(
             DOMAIN,
@@ -748,7 +774,7 @@ class TestDeleteAccessCode:
             blocking=True,
         )
 
-        mock_api.device.delete_access_code.assert_awaited_once_with(MOCK_DEVICE_ID, 3)
+        mock_api._request.assert_awaited_once()
         mock_api.device.get_access_codes.assert_not_awaited()
         assert 3 not in coordinator.access_codes
 
@@ -880,9 +906,7 @@ class TestAccessCodeDeletionSafety:
         await coordinator.async_track_access_code(
             slot=1, name="Only Code", code="1234", schedule_type="all_day"
         )
-        mock_api.device.delete_access_code = AsyncMock(
-            side_effect=RequestError("Delete rejected")
-        )
+        mock_api._request = AsyncMock(side_effect=RequestError("Delete rejected"))
 
         with pytest.raises(HomeAssistantError) as exc_info:
             await hass.services.async_call(
@@ -893,7 +917,7 @@ class TestAccessCodeDeletionSafety:
             )
 
         assert exc_info.value.translation_key == "api_error"
-        mock_api.device.delete_access_code.assert_awaited_with(MOCK_DEVICE_ID, 1)
+        mock_api._request.assert_awaited_once()
         assert 1 in coordinator.access_codes
 
     async def test_delete_with_no_local_codes_reaches_cloud(
@@ -902,7 +926,7 @@ class TestAccessCodeDeletionSafety:
         """A code created outside HA can be deleted using its explicit slot."""
         ha_device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
         assert coordinator.total_access_codes == 0
-        mock_api.device.delete_access_code = AsyncMock(return_value={})
+        mock_api._request = AsyncMock(return_value={})
 
         await hass.services.async_call(
             DOMAIN,
@@ -911,7 +935,7 @@ class TestAccessCodeDeletionSafety:
             blocking=True,
         )
 
-        mock_api.device.delete_access_code.assert_awaited_once_with(MOCK_DEVICE_ID, 1)
+        mock_api._request.assert_awaited_once()
 
     async def test_delete_when_multiple_codes_allowed(
         self, hass: HomeAssistant, mock_api: MagicMock

@@ -1441,7 +1441,7 @@ class TestKwiksetAccessCodeSensor:
         self, sensor_module, mock_coordinator: MagicMock
     ) -> None:
         """Test sensor returns 0 when no access codes exist."""
-        mock_coordinator.total_access_codes = 0
+        mock_coordinator.discovered_access_code_count = 0
         description = sensor_module.ACCESS_CODE_SENSOR_DESCRIPTIONS[0]
         sensor = sensor_module.KwiksetAccessCodeSensor(mock_coordinator, description)
         assert sensor.native_value == 0
@@ -1450,7 +1450,7 @@ class TestKwiksetAccessCodeSensor:
         self, sensor_module, mock_coordinator: MagicMock
     ) -> None:
         """Test sensor returns correct count when codes exist."""
-        mock_coordinator.total_access_codes = 3
+        mock_coordinator.discovered_access_code_count = 3
         description = sensor_module.ACCESS_CODE_SENSOR_DESCRIPTIONS[0]
         sensor = sensor_module.KwiksetAccessCodeSensor(mock_coordinator, description)
         assert sensor.native_value == 3
@@ -1459,9 +1459,9 @@ class TestKwiksetAccessCodeSensor:
         self, sensor_module, mock_coordinator: MagicMock
     ) -> None:
         """Test extra_state_attributes when no codes exist."""
-        mock_coordinator.total_access_codes = 0
+        mock_coordinator.discovered_access_code_count = 0
         mock_coordinator.occupied_slots = []
-        mock_coordinator.access_codes = {}
+        mock_coordinator.discovered_access_codes = {}
         description = sensor_module.ACCESS_CODE_SENSOR_DESCRIPTIONS[0]
         sensor = sensor_module.KwiksetAccessCodeSensor(mock_coordinator, description)
         attrs = sensor.extra_state_attributes
@@ -1472,9 +1472,9 @@ class TestKwiksetAccessCodeSensor:
         self, sensor_module, mock_coordinator: MagicMock
     ) -> None:
         """Test extra_state_attributes contains slot details."""
-        mock_coordinator.total_access_codes = 2
+        mock_coordinator.discovered_access_code_count = 2
         mock_coordinator.occupied_slots = [1, 5]
-        mock_coordinator.access_codes = {
+        mock_coordinator.discovered_access_codes = {
             1: {
                 "slot": 1,
                 "name": "Guest",
@@ -1504,13 +1504,13 @@ class TestKwiksetAccessCodeSensor:
         self, sensor_module, mock_coordinator: MagicMock
     ) -> None:
         """Test _handle_coordinator_update refreshes the value."""
-        mock_coordinator.total_access_codes = 0
+        mock_coordinator.discovered_access_code_count = 0
         description = sensor_module.ACCESS_CODE_SENSOR_DESCRIPTIONS[0]
         sensor = sensor_module.KwiksetAccessCodeSensor(mock_coordinator, description)
         assert sensor.native_value == 0
 
         # Simulate coordinator update with new data
-        mock_coordinator.total_access_codes = 5
+        mock_coordinator.discovered_access_code_count = 5
         sensor.async_write_ha_state = MagicMock()
         sensor._handle_coordinator_update()
         assert sensor.native_value == 5
@@ -1538,7 +1538,7 @@ class TestAccessCodeSensorDescriptions:
         self, sensor_module, mock_coordinator: MagicMock
     ) -> None:
         """Test value_fn returns total_access_codes from coordinator."""
-        mock_coordinator.total_access_codes = 7
+        mock_coordinator.discovered_access_code_count = 7
         desc = sensor_module.ACCESS_CODE_SENSOR_DESCRIPTIONS[0]
         assert desc.value_fn(mock_coordinator) == 7
 
@@ -1547,7 +1547,7 @@ class TestAccessCodeSensorDescriptions:
     ) -> None:
         """Test attrs_fn returns dict with occupied_slots and access_codes."""
         mock_coordinator.occupied_slots = [2, 4]
-        mock_coordinator.access_codes = {
+        mock_coordinator.discovered_access_codes = {
             2: {
                 "slot": 2,
                 "name": "A",

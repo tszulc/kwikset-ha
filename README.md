@@ -741,19 +741,26 @@ only a lower bound within the requested range, not the lock's total code count.
 
 After a completed scan, confirmed occupied slots and names are saved in HA's
 existing access-code metadata store with `source: device` and an empty code.
-The access-code count sensor and its slot/name attributes update immediately;
-`list_access_codes` includes these entries too. They survive polling, integration
-reloads, and restarts. HA-managed metadata takes precedence, and matching slots
-are counted once. Discovered entries cannot supply a PIN for edit/enable/disable
+The access-code count sensor and its slot/name attributes use a separate observed
+inventory, never the union of saved HA programming records. A stale HA record or
+pending slot 0 therefore does not inflate the count. `list_access_codes` still
+includes saved programming metadata for management. They survive polling, integration
+reloads, and restarts. HA-managed programming metadata is preserved; sensor names come from discovery.
+Matching observed slots are counted once. Discovered entries cannot supply a PIN for edit/enable/disable
 actions; those actions still require an explicit PIN for device-sourced codes.
 
-Unavailable, malformed, unknown, or timed-out replies never remove known entries.
-Slots outside the requested range are preserved. A failed cloud request aborts
+Unavailable replies exclude a slot from the observed count, but do not delete
+its saved name/PIN metadata or establish that it is empty. Malformed, unknown,
+or timed-out replies preserve prior observations. Slots outside the requested
+range are preserved. The sensor is unknown before any device-backed inventory
+is available; its count is a lower bound, not proof of a complete inventory. A failed cloud request aborts
 the scan without merging its partial results. A successful delete through HA
 removes the corresponding entry. Deletions made in the app may leave stale
 entries because no confirmed-empty reply is decoded yet; this sensor reports
 last-known slots, not a complete live inventory. Discovery remains explicit;
-there is no automatic scan at startup or during polling. Home-user counts are
+there is no automatic scan at startup or during polling. Confirmed create/edit/
+delete actions refresh the affected slot, or indexes 0–15 when automatic assignment
+is unresolved. Scan other ranges explicitly when needed. Home-user counts are
 unchanged.
 
 Discovery returns and stores no discovered PINs or raw frames. Names are personal
@@ -825,6 +832,37 @@ Investigation notes and the preserved static route catalog are available in
 [Weiser API investigation](docs/weiser-api-investigation.md). All diagnostic
 actions remain available for further debugging.
 
+### Access-code programming confirmation
+
+`create_access_code`, `edit_access_code`, and `delete_access_code` attach a listener
+before submitting the request and wait up to 20 seconds after the HTTP ACK for a
+WebSocket reply with the same operation token. An active WebSocket connection is
+required. Only an explicit boolean sync-success flag confirms the outcome;
+unsupported command payloads can still be confirmed by token and sync flag.
+Normal logs and action responses do not include raw programming frames or PINs.
+
+Responses include `token`, `slot`, `status`, and `confirmation_command` (numeric
+command when available). Status is `confirmed`, `failed`, `unconfirmed` (timeout),
+or `missing_token`. Metadata changes only on confirmed success. A confirmation
+failure or timeout preserves existing metadata. An unconfirmed request may still
+have reached the lock: use discovery/the app before retrying. The integration
+does not automatically resubmit create/edit/delete on a request failure.
+
+Confirmed actions refresh discovery and return a separate `discovery_status` of
+`completed`, `unconfirmed`, or `failed`. A discovery problem does not turn a
+confirmed programming operation into a failure or resubmit it. Create returns an
+assigned slot only when the reply can be decoded; otherwise slot 0 remains an
+unresolved assignment, and no new HA programming record is saved against a
+guessed slot. Discovered names/counts still update. Existing unassigned slot-0
+metadata is never attached to a later code without a correlated assignment.
+
+Delete uses the library's message encoder and authenticated request helper,
+bypassing its list-based pre-check because the list GET returns 403 on the tested
+lock. The cloud still validates single-slot deletion; bulk deletion stays blocked.
+`get_access_code_status` remains an unchanged raw diagnostic action. It returned
+HTTP 400 in the reported create/edit tests, so programming confirmation does not
+depend on that unverified endpoint or assume that the HTTP ACK is success.
+
 ### Debug Logging
 
 Enable debug logging to troubleshoot issues:
@@ -837,6 +875,35 @@ logger:
     custom_components.kwikset: debug
     aiokwikset: warning
 ```
+
+### Temporary raw WebSocket logging
+
+For protocol debugging, explicitly enable the sensitive logger in Tools → Actions
+(Developer Tools on older HA versions) after installing this build:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.kwikset.raw_payloads: debug
+```
+
+This prints complete known-device WebSocket payloads, including fields the parser
+cannot decode. It can expose PINs encoded as hex, names, email addresses, and
+operation tokens. Keep captures private and redact before sharing. Ordinary
+`custom_components.kwikset: debug` does not enable raw payload logging: the child
+logger must be explicitly set to `debug`.
+
+Turn it off after capturing the event:
+
+```yaml
+action: logger.set_level
+data:
+  custom_components.kwikset.raw_payloads: warning
+```
+
+These runtime logger settings require no restart. They are not persisted by this
+integration. If you explicitly enabled the raw logger in your logger configuration,
+remove that entry or set it to `warning` there as well.
 
 ### Getting Help
 
