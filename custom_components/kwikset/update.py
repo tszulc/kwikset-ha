@@ -59,7 +59,8 @@ class KwiksetFirmwareUpdate(KwiksetEntity, UpdateEntity):
     )
     _attr_title = "Kwikset firmware (work in progress)"
     _attr_release_summary = (
-        "Work in progress: target version and progress percentage are unknown. "
+        "Work in progress: target version may be unknown; "
+        "progress percentage is unavailable. "
         "A successful start request does not confirm installation. "
         "Check the Weiser/Kwikset app if progress stalls."
     )
@@ -89,7 +90,10 @@ class KwiksetFirmwareUpdate(KwiksetEntity, UpdateEntity):
         flag = self.coordinator.firmware_update_available
         if flag is None:
             return None
-        return UNKNOWN_TARGET if flag else self.installed_version
+        if not flag:
+            return self.installed_version
+        target = self.coordinator.firmware_target_version
+        return target if target and target != self.installed_version else UNKNOWN_TARGET
 
     def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
         """Use the explicit vendor flag rather than comparing the unknown label."""
@@ -107,6 +111,7 @@ class KwiksetFirmwareUpdate(KwiksetEntity, UpdateEntity):
             "work_in_progress": True,
             "start_outcome_uncertain": self._outcome_uncertain,
             "requested_from_version": self._pending_from_version,
+            "reported_target_version": self.coordinator.firmware_target_version,
         }
 
     async def async_added_to_hass(self) -> None:

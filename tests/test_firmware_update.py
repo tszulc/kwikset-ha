@@ -126,6 +126,7 @@ async def firmware_entity(
         **MOCK_DEVICE_INFO,
         "firmwareupdateavailable": True,
     }
+    mock_api._request = AsyncMock(return_value={})
     mock_api.async_check_token = AsyncMock()
     response = MagicMock(status=204)
     context = MagicMock()

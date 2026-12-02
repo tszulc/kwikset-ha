@@ -1309,6 +1309,12 @@ class TestCloudAccessCodeQueries:
 
 CLOUD_DIAGNOSTIC_QUERIES = [
     pytest.param(
+        "get_firmware_update_availability",
+        "devices/device_123/otau",
+        "device_id",
+        id="get_firmware_update_availability",
+    ),
+    pytest.param(
         "get_home_feature_support",
         "homes/home_001/feature-flags/support-check",
         "config_entry_id",
@@ -1396,6 +1402,7 @@ async def test_home_feature_support_app_headers(
     [
         ("get_firmware_info", "devices_v2/device_123/firmware"),
         ("get_product_info", "devices/device_123/productsku"),
+        ("get_firmware_update_availability", "devices/device_123/otau"),
     ],
 )
 @pytest.mark.parametrize("use_app_endpoint", [None, False, True])
@@ -1494,7 +1501,11 @@ class TestCloudDiagnostics:
             if service == "get_home_feature_support"
             else {}
         )
-        if service in {"get_firmware_info", "get_product_info"}:
+        if service in {
+            "get_firmware_info",
+            "get_product_info",
+            "get_firmware_update_availability",
+        }:
             expected_kwargs = {
                 "headers": {
                     "x-app-ver": "2.12.0",
@@ -1502,7 +1513,11 @@ class TestCloudDiagnostics:
                     "x-fw-ver": "1.2.3",
                 }
             }
-        if service in {"get_firmware_info", "get_product_info"}:
+        if service in {
+            "get_firmware_info",
+            "get_product_info",
+            "get_firmware_update_availability",
+        }:
             expected_kwargs["raise_for_status"] = ANY
         mock_api._request.assert_awaited_once_with(
             "get",

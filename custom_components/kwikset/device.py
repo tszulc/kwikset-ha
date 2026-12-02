@@ -173,6 +173,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self.device_id = device_id
         self._device_name = device_name
         self._device_info: dict[str, Any] = {}
+        self._firmware_target_version: str | None = None
+        self._firmware_target_installed_version: str | None = None
+        self._firmware_offer_available: bool | None = None
         self._last_history_events: list[dict[str, Any]] = []
         self._history_failure_count: int = 0
 
@@ -410,6 +413,19 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             )
         info = result if result is not None else {}
         self._device_info = info
+        self._firmware_offer_available = None
+        if self.firmware_update_available is not True:
+            self._firmware_target_version = None
+            self._firmware_target_installed_version = None
+        if self.firmware_update_available is True:
+            try:
+                # Optional metadata must not hold up the lock's normal state refresh.
+                async with asyncio.timeout(5):
+                    await self.get_firmware_update_availability()
+            except Exception:
+                LOGGER.debug(
+                    "Firmware target lookup unavailable; retaining device-info state"
+                )
 
         # Parse access code slot data from device info
         self._device_reported_slots = self._discover_device_slots(info)
@@ -645,9 +661,33 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def firmware_update_available(self) -> bool | None:
         """Report the vendor's availability flag, preserving unknown values."""
         value = self._device_info.get("firmwareupdateavailable")
-        return {"true": True, "false": False, "1": True, "0": False}.get(
+        available = {"true": True, "false": False, "1": True, "0": False}.get(
             str(value).lower()
         )
+        return (
+            False
+            if available is True and self._firmware_offer_available is False
+            else available
+        )
+
+    @property
+    def firmware_target_version(self) -> str | None:
+        """Return a validated target tied to the current installed firmware."""
+        if self._firmware_target_installed_version != self._device_info.get(
+            _KEY_FIRMWARE
+        ):
+            return None
+        return self._firmware_target_version
+
+    def _capture_firmware_target(self, value: Any) -> None:
+        """Accept a version value, never a URL or an unvalidated status label."""
+        if isinstance(value, str) and fullmatch(
+            r"[0-9A-Fa-f]+(?:\.[0-9A-Fa-f]+)+", value
+        ):
+            self._firmware_target_version = value
+            self._firmware_target_installed_version = self._device_info.get(
+                _KEY_FIRMWARE
+            )
 
     @property
     def serial_number(self) -> str:
@@ -1316,6 +1356,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> None:
         """Preserve HTTP errors and capture their bodies only on explicit opt-in."""
         if response.status < 400:
+            self._capture_firmware_target(response.headers.get("x-fw-ver"))
             return
         if RAW_PAYLOAD_LOGGER.level == DEBUG:
             await self._async_log_cloud_diagnostic_error(response)
@@ -1382,6 +1423,22 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             retry_bad_request=False,
             **kwargs,
         )
+
+    async def get_firmware_update_availability(
+        self, *, use_app_endpoint: bool = False
+    ) -> dict[str, Any]:
+        """Read the dedicated availability/target-version response unchanged."""
+        self._firmware_target_version = None
+        self._firmware_target_installed_version = None
+        self._firmware_offer_available = None
+        result = await self._async_get_cloud_diagnostic(
+            f"devices/{self.device_id}/otau", use_app_endpoint=use_app_endpoint
+        )
+        if isinstance(result, dict):
+            if isinstance(result.get("otauavailable"), bool):
+                self._firmware_offer_available = result["otauavailable"]
+            self._capture_firmware_target(result.get("fwversion"))
+        return result
 
     async def get_firmware_info(
         self, *, use_app_endpoint: bool = False

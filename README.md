@@ -621,9 +621,18 @@ do not offer firmware installation.
 Locks that report a recognized `firmwareupdateavailable` flag also get a
 **Firmware (work in progress)** update entity. Its installed version comes from
 `firmwarebundleversion` in normal device polling. When an update is offered,
-the target is explicitly labeled **Unknown (update available)**; the API has
-not yet provided a reliable target version. No version number is invented.
+the integration queries `GET devices/{id}/otau` for its optional `fwversion`
+and reads the allowlisted `x-fw-ver` response header. A valid body version takes
+precedence over the header. The target remains **Unknown (update available)**
+when neither supplies a valid version different from the installed version.
+No version number is invented.
 The existing availability binary sensor remains available for automations.
+
+The optional lookup runs during normal polling only when device information
+reports an update. It has a five-second budget; failures keep normal lock state
+usable with the unknown-target fallback. A valid `otauavailable: false` response
+suppresses a stale positive device-info flag. Target metadata is invalidated on
+an installed-version change or when no update is reported.
 
 Selecting **Install** refreshes device information and checks availability again
 before sending the APK's bodyless `POST devices/{id}/start-ota-update` once.
@@ -650,8 +659,9 @@ firmware installation. The work-in-progress label is intentional.
 
 ### Cloud device and home diagnostics
 
-These on-demand GET actions return the cloud JSON unchanged. They do not update
-sensors, change lock configuration, or start firmware updates. Endpoints were
+These on-demand GET actions return the cloud JSON unchanged. They never change
+lock configuration or start firmware updates. The availability action can refresh
+version metadata and suppress a stale offer; the other actions preserve HA state. Endpoints were
 identified in the Weiser app and still need validation against each lock/account.
 The firmware query retrieves a bundle download URL, which may match the installed
 version; it does not establish that a newer update exists. Treat its signed URL
@@ -664,6 +674,7 @@ Reload the integration after installing an update to register new actions.
 | --- | --- | --- |
 | `kwikset.get_device_proof_of_status` | `device_id` | `devices/{id}/proofofstatus` |
 | `kwikset.get_firmware_info` | `device_id` | `devices_v2/{id}/firmware` |
+| `kwikset.get_firmware_update_availability` | `device_id` | `devices/{id}/otau` |
 | `kwikset.get_firmware_update_status` | `device_id` | `devices/{id}/otau/status` |
 | `kwikset.get_automatic_update_settings` | `device_id` | `devices/{id}/otau/settings` |
 | `kwikset.get_product_info` | `device_id` | `devices/{id}/productsku` |
@@ -676,7 +687,8 @@ or starting account-wide reauthentication. Responses may contain personal or
 sensitive data; redact these values before sharing. Requests use the integration's
 existing API host; live compatibility and response schemas remain unverified.
 
-For `get_firmware_info` and `get_product_info`, the optional
+For `get_firmware_info`, `get_product_info`, and
+`get_firmware_update_availability`, the optional
 `use_app_endpoint: true` flag queries the APK's
 `https://app-endpoint.prod.kwikset.com/` host for that request only. It defaults
 to `false`. The app host uses the same route without the `/prod_v1/` prefix;
@@ -696,7 +708,7 @@ compare detailed error bodies from both hosts. Record which flag value produced
 each result. This comparison does not change the integration's API host or lock
 settings.
 
-Both firmware and product/SKU queries send `x-app-ver: 2.12.0` and
+Firmware, availability, and product/SKU queries send `x-app-ver: 2.12.0` and
 `x-platform: android`. They derive `x-fw-ver` from `firmwarebundleversion` and
 `x-dev-typ` from `bleadvertisement` in the latest cached device information.
 For Halo-3 product IDs (22, 23, 25, 26, 27), `x-hw-var` uses `productvariant`;
@@ -710,6 +722,14 @@ Home feature support sends the required `x-app-ver: 2.12.0` and
 the account's `brandname` to send `x-app-name: Weiser` or `Kwikset` (the default
 when the brand is absent). See the [APK request findings](docs/weiser-apk-request-formats.md)
 for the remaining device-header and API-host differences under investigation.
+
+To inspect version discovery without starting an installation, run
+`kwikset.get_firmware_update_availability` with your HA `device_id` and optionally
+`use_app_endpoint: true`. It returns the raw body and refreshes validated metadata
+on the update entity (`reported_target_version`). It cannot create an update
+offer when primary device-info availability is false or unknown. Other read-only
+actions preserve HA state; this action can update target metadata and suppress
+an offer explicitly rejected by the availability endpoint.
 
 ### Checking cloud access codes and sync status
 
@@ -985,11 +1005,12 @@ operation tokens. Keep captures private and redact before sharing. Ordinary
 logger must be explicitly set to `debug`.
 
 The same opt-in also captures HTTP error response bodies from
-`kwikset.get_firmware_info` and `kwikset.get_product_info`. Enable it, rerun the
+`kwikset.get_firmware_info`, `kwikset.get_firmware_update_availability`, and
+`kwikset.get_product_info`. Enable it, rerun the
 failing action, then look for `SENSITIVE cloud diagnostic error` in the HA logs.
 The entry contains the endpoint name, API hostname, HTTP status, and up to 4096 characters
 of the response body; longer bodies are marked `[truncated]`. Non-JSON error
-responses are captured too. HTTP 400 responses from these two actions are not retried. Transient failures
+responses are captured too. HTTP 400 responses from these diagnostic actions are not retried. Transient failures
 such as HTTP 500 still retry and may produce repeated entries.
 
 HTTP capture does not print request/response headers or successful response

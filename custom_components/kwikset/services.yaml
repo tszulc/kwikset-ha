@@ -152,6 +152,18 @@ get_automatic_update_settings:
         device:
           integration: kwikset
 
+get_firmware_update_availability:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
 get_firmware_update_status:
   fields:
     device_id:
