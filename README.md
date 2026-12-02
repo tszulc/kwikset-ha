@@ -629,6 +629,12 @@ or starting account-wide reauthentication. Responses may contain personal or
 sensitive data; redact these values before sharing. Requests use the integration's
 existing API host; live compatibility and response schemas remain unverified.
 
+Home feature support sends the required `x-app-ver: 2.12.0` and
+`x-platform: android` compatibility headers verified in the Weiser APK. It reads
+the account's `brandname` to send `x-app-name: Weiser` or `Kwikset` (the default
+when the brand is absent). See the [APK request findings](docs/weiser-apk-request-formats.md)
+for the remaining device-header and API-host differences under investigation.
+
 ### Checking cloud access codes and sync status
 
 The following indexed queries complement the overall `get_access_code_crc`

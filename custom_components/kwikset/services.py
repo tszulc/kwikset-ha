@@ -1150,11 +1150,25 @@ async def async_handle_get_home_feature_support(
     """Return the raw cloud response for home/device feature support."""
     entry = _resolve_config_entry(hass, call.data["config_entry_id"])
     try:
+        client = entry.runtime_data.client
+        assert client.user is not None
+        user_info = await client.user.get_info() or {}
+        brand = (
+            "Weiser"
+            if str(user_info.get("brandname", "")).casefold() == "weiser"
+            else "Kwikset"
+        )
         # shortcut: use the private helper until aiokwikset exposes this endpoint.
-        return await entry.runtime_data.client._request(
+        return await client._request(
             "get",
             f"{API_BASE_URL}/prod_v1/homes/{entry.data[CONF_HOME_ID]}"
             "/feature-flags/support-check",
+            # Required app metadata, verified in Weiser 2.12.0's interceptor.
+            headers={
+                "x-app-ver": "2.12.0",
+                "x-platform": "android",
+                "x-app-name": brand,
+            },
         )
     except Exception as err:
         raise HomeAssistantError(
