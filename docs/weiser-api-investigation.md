@@ -131,3 +131,27 @@ steps are separate from installing or merging the integration.
   No live HA logging settings or phone settings were changed by this cleanup.
 - The last full automated run passed 759 tests with 14 warnings. This follow-up
   changes documentation only; tests were not rerun after removing the environment.
+
+## Firmware investigation cleanup (2026-12-02)
+
+- Recorded confirmed firmware-bundle retrieval and the no-update availability
+  response in [request findings](weiser-apk-request-formats.md#live-no-update-validation-2026-12-02).
+  Offered-version discovery, installation, and progress remain unvalidated;
+  diagnostic actions and the work-in-progress entity are retained.
+- Stopped the temporary ADB server. Removed and verified 29 reviewed temporary
+  paths under `/private/tmp`: the installed APK copy, extracted sources, Android
+  tools, JADX, Java runtime, test environment, investigation cache, test/lint logs,
+  baseline source copies, temporary patches, and PR-description scratch file.
+  The removed directories contained about 1.1 GB of files. These were not runtime
+  dependencies. User attachments and the shared dependency cache were retained.
+- Removed the inactive local branches for merged PRs #22 and #23 after checking
+  their exact heads against the merged PRs. Remote branches, the unrelated
+  validation-workflow branch, and other worktrees were retained.
+- Preserved the latest validation summaries: full suite 866 passed with 21
+  warnings; final affected suites 252 passed. Mypy and targeted formatting/lint
+  checks passed before cleanup. These documentation-only changes were checked
+  with `git diff --check`; tests were not rerun after removing the environment.
+- HA logging levels could not be changed through the available connections.
+  Run `logger.set_level` with `custom_components.kwikset.raw_payloads: warning`
+  and `custom_components.kwikset: info` to finish runtime logging cleanup.
+  Phone settings, certificates, VPN tunnels, and USB authorizations were unchanged.
