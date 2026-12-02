@@ -784,8 +784,9 @@ host used by the integration. The cloud JSON response is returned unchanged,
 including empty data and vendor-specific fields. The app expects an `accesscode`
 string inside the `data` list. This is checksum/synchronization data, **not a code
 count or a list of PINs**. The action does not update sensors or tracked codes.
-The endpoint still needs validation against your lock; an HTTP error is reported
-without starting account-wide reauthentication. Reload the integration after
+This endpoint returned the expected checksum data in the live Weiser test; other
+locks/accounts still need validation. An HTTP error is reported without starting
+account-wide reauthentication. Reload the integration after
 installing the change to register the action. Redact personal information and
 sensitive values before sharing the response.
 
@@ -856,12 +857,20 @@ unresolved assignment, and no new HA programming record is saved against a
 guessed slot. Discovered names/counts still update. Existing unassigned slot-0
 metadata is never attached to a later code without a correlated assignment.
 
-Delete uses the library's message encoder and authenticated request helper,
-bypassing its list-based pre-check because the list GET returns 403 on the tested
-lock. The cloud still validates single-slot deletion; bulk deletion stays blocked.
-`get_access_code_status` remains an unchanged raw diagnostic action. It returned
-HTTP 400 in the reported create/edit tests, so programming confirmation does not
-depend on that unverified endpoint or assume that the HTTP ACK is success.
+Delete constructs the APK-verified TLV8 record (including its length byte) and
+uses the authenticated request helper, bypassing the library's list-based pre-check
+because the list GET returns 403 on the tested lock. The cloud still validates
+single-slot deletion; bulk deletion stays blocked. Create, edit, delete, reload
+persistence, and app-side discovery reconciliation have passed live Halo Select
+validation. Other devices and firmware remain unverified.
+
+`get_access_code_status` remains an unchanged raw diagnostic action. A create
+query returned `message: '030107'`, agreeing with enabled slot 7; an edit query
+returned an empty message even though the updated PIN worked. Earlier queries
+returned HTTP 400, whose cause and timing remain unresolved. Programming
+confirmation therefore continues to use WebSocket evidence. Always quote tokens
+to preserve leading zeroes. See the [live validation notes](docs/weiser-api-investigation.md#live-validation-2026-12-02)
+for the observed results and remaining protocol unknowns.
 
 ### Debug Logging
 
