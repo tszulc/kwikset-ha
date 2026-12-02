@@ -770,6 +770,11 @@
             "firmware_update_available": {
                 "name": "Firmware update available"
             }
+        },
+        "update": {
+            "firmware": {
+                "name": "Firmware (work in progress)"
+            }
         }
     },
     "exceptions": {
@@ -907,6 +912,18 @@
         },
         "discover_access_codes_failed": {
             "message": "Access-code discovery failed ({error_detail})."
+        },
+        "firmware_update_not_available": {
+            "message": "The lock does not currently report an available firmware update. Refresh the device and check the vendor app."
+        },
+        "firmware_update_start_failed": {
+            "message": "The firmware update could not be started. Check the lock and the Weiser/Kwikset app."
+        },
+        "firmware_update_start_uncertain": {
+            "message": "The firmware start request may have been accepted, but its outcome is unknown. It will not be retried automatically. Check the Weiser/Kwikset app before attempting another update."
+        },
+        "firmware_update_start_blocked": {
+            "message": "An update is already pending, or a specific version/backup was requested. This experimental entity supports only starting the currently offered update."
         }
     },
     "issues": {
