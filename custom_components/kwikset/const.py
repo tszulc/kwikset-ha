@@ -103,6 +103,13 @@ SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS: Final = "get_automatic_update_settings"
 SERVICE_GET_PRODUCT_INFO: Final = "get_product_info"
 SERVICE_GET_HOME_FEATURE_SUPPORT: Final = "get_home_feature_support"
 SERVICE_SET_AUTOLOCK: Final = "set_autolock"
+SERVICE_SET_DOUBLE_TAP_LOCKING: Final = "set_double_tap_locking"
+SERVICE_SET_BRIGHTNESS: Final = "set_brightness"
+SERVICE_SET_SECURE_MODE: Final = "set_secure_mode"
+SERVICE_SET_AUTOMATIC_UPDATE_SETTINGS: Final = "set_automatic_update_settings"
+SERVICE_GET_DEVICE_NOTIFICATIONS: Final = "get_device_notifications"
+SERVICE_SET_DEVICE_NOTIFICATIONS: Final = "set_device_notifications"
+SERVICE_GET_IN_APP_NOTIFICATIONS: Final = "get_in_app_notifications"
 
 # Auto-lock delay options (seconds) — must match aiokwikset.const.AUTOLOCK_DELAY_VALID
 AUTOLOCK_DELAY_VALID: Final[tuple[int, ...]] = (15, 30, 60, 180, 300, 600, 1500)

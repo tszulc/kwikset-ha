@@ -560,6 +560,124 @@
                     "description": "Query the mobile app API host instead of the default API host for this request only. Defaults to false."
                 }
             }
+        },
+        "set_double_tap_locking": {
+            "name": "Set double-tap locking (experimental)",
+            "description": "Send an explicit JSON body to the APK-declared endpoint once. This can change real lock or account settings. Body format, value ranges, and device support are unverified; no automatic retries or device confirmation. Returns HTTP status and the raw response body.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "payload": {
+                    "name": "JSON payload",
+                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                }
+            }
+        },
+        "set_brightness": {
+            "name": "Set brightness (experimental)",
+            "description": "Send an explicit JSON body to the APK-declared endpoint once. This can change real lock or account settings. Body format, value ranges, and device support are unverified; no automatic retries or device confirmation. Returns HTTP status and the raw response body.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "payload": {
+                    "name": "JSON payload",
+                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                }
+            }
+        },
+        "set_secure_mode": {
+            "name": "Set secure mode (experimental)",
+            "description": "Send an explicit JSON body to the APK-declared endpoint once. This can change real lock or account settings. Body format, value ranges, and device support are unverified; no automatic retries or device confirmation. Returns HTTP status and the raw response body.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "payload": {
+                    "name": "JSON payload",
+                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                }
+            }
+        },
+        "set_automatic_update_settings": {
+            "name": "Set automatic-update settings (experimental)",
+            "description": "Send an explicit JSON body to the APK-declared endpoint once. This can change real lock or account settings. Body format, value ranges, and device support are unverified; no automatic retries or device confirmation. Returns HTTP status and the raw response body.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "payload": {
+                    "name": "JSON payload",
+                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                }
+            }
+        },
+        "get_device_notifications": {
+            "name": "Get device notifications (experimental)",
+            "description": "Query the APK-declared endpoint once without changing settings. Device/account support and response fields are unverified. Returns HTTP status and the raw response body.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
+        },
+        "set_device_notifications": {
+            "name": "Set device notifications (experimental)",
+            "description": "Send an explicit JSON body to the APK-declared endpoint once. This can change real lock or account settings. Body format, value ranges, and device support are unverified; no automatic retries or device confirmation. Returns HTTP status and the raw response body.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "payload": {
+                    "name": "JSON payload",
+                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                }
+            }
+        },
+        "get_in_app_notifications": {
+            "name": "Get in-app notifications (experimental)",
+            "description": "Query the APK-declared endpoint once without changing settings. Device/account support and response fields are unverified. Returns HTTP status and the raw response body.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry",
+                    "description": "The Kwikset integration entry; notifications are account-wide."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
         }
     },
     "config": {
@@ -941,6 +1059,9 @@
         },
         "get_firmware_update_availability_failed": {
             "message": "Firmware availability query failed ({error_detail})."
+        },
+        "test_endpoint_failed": {
+            "message": "Experimental endpoint request failed ({error_detail}). A write may have reached the device; check the app before retrying."
         }
     },
     "issues": {

@@ -663,6 +663,57 @@ so clear any skipped update in HA before checking for later offers.
 This feature has been tested against mocks and a local HTTP server, not a live
 firmware installation. The work-in-progress label is intentional.
 
+### Experimental APK endpoint actions
+
+These seven actions expose the remaining shortlisted routes from the
+[Weiser APK inventory](docs/weiser-apk-endpoints.md) for manual testing. Their
+request body formats, value ranges, device support, and effects have not been
+validated. They are actions only; no corresponding switches or number entities
+are created. Garage-door SDK routes and fingerprint management are outside this
+shortlist.
+
+| Action | Method | Path | Target |
+| --- | --- | --- | --- |
+| `kwikset.set_double_tap_locking` | PATCH | `devices/{id}/doubletapstatus` | `device_id` |
+| `kwikset.set_brightness` | PATCH | `devices/{id}/brightness` | `device_id` |
+| `kwikset.set_secure_mode` | PATCH | `devices/{id}/securemode` | `device_id` |
+| `kwikset.set_automatic_update_settings` | PATCH | `devices/{id}/otau/settings` | `device_id` |
+| `kwikset.get_device_notifications` | GET | `devices/{id}/devicenotification` | `device_id` |
+| `kwikset.set_device_notifications` | PATCH | `devices/{id}/devicenotification` | `device_id` |
+| `kwikset.get_in_app_notifications` | GET | `users/me/inappnotifications` | `config_entry_id` |
+
+Reload the integration after installation, then use **Developer Tools → Actions**.
+For example, start with a read:
+
+```yaml
+action: kwikset.get_device_notifications
+data:
+  device_id: YOUR_HA_DEVICE_ID
+```
+
+Every PATCH action requires a `payload` JSON object, sent unchanged as the request
+body. No default body is supplied. Establish the field names and values from the
+app before trying a write; `enabled`, brightness ranges, and notification fields
+must not be assumed. Writes can change real device/account settings, including
+access behavior for secure mode and firmware policy for automatic-update settings.
+In-app notifications are account-wide even though a home config entry selects
+the credentials.
+
+All seven accept `use_app_endpoint: true` to use
+`https://app-endpoint.prod.kwikset.com/`; otherwise they use the integration's
+default host under `/prod_v1/`. Device requests include the available app/lock
+metadata headers described below. Secondary authorization is not added.
+Each action sends one request without automatic retries or redirects and returns
+`http_status` plus `response` (the parsed JSON body, text for a non-JSON body, or
+null for an empty body). HTTP success only confirms cloud acceptance; these
+actions do not wait for device confirmation or optimistically update HA settings.
+Normal cloud events and polling can reflect any resulting changes.
+
+Failures report an HTTP status or exception category without starting account-wide
+reauthentication. A timed-out write may have reached the lock: check the app before
+retrying. Responses are unredacted and may contain personal data; review before
+sharing. No live test requests were sent while adding these actions.
+
 ### Cloud device and home diagnostics
 
 These on-demand GET actions return the cloud JSON unchanged. They never change
