@@ -1422,7 +1422,8 @@ async def test_cloud_diagnostic_endpoint_selection(
         if use_app_endpoint
         else "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1"
     )
-    mock_api._request.assert_awaited_once_with("get", f"{base}/{path}")
+    headers = {"x-app-ver": "2.12.0", "x-platform": "android", "x-fw-ver": "1.2.3"}
+    mock_api._request.assert_awaited_once_with("get", f"{base}/{path}", headers=headers)
     if use_app_endpoint:
         mock_api._request.reset_mock()
         await hass.services.async_call(
@@ -1435,6 +1436,7 @@ async def test_cloud_diagnostic_endpoint_selection(
         mock_api._request.assert_awaited_once_with(
             "get",
             f"https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/{path}",
+            headers=headers,
         )
 
 
@@ -1488,6 +1490,14 @@ class TestCloudDiagnostics:
             if service == "get_home_feature_support"
             else {}
         )
+        if service in {"get_firmware_info", "get_product_info"}:
+            expected_kwargs = {
+                "headers": {
+                    "x-app-ver": "2.12.0",
+                    "x-platform": "android",
+                    "x-fw-ver": "1.2.3",
+                }
+            }
         mock_api._request.assert_awaited_once_with(
             "get",
             "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/" + path,

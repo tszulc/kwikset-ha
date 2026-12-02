@@ -649,6 +649,15 @@ compare detailed error bodies from both hosts. Record which flag value produced
 each result. This comparison does not change the integration's API host or lock
 settings.
 
+Both firmware and product/SKU queries send `x-app-ver: 2.12.0` and
+`x-platform: android`. They derive `x-fw-ver` from `firmwarebundleversion` and
+`x-dev-typ` from `bleadvertisement` in the latest cached device information.
+For Halo-3 product IDs (22, 23, 25, 26, 27), `x-hw-var` uses `productvariant`;
+other models use `hardwarevariant`, following the APK's selection rule. Numeric
+headers use decimal strings. Missing or malformed values are omitted. No phone
+model, Android version, or secondary token is fabricated. Header values are
+the same for both host choices and do not change lock configuration.
+
 Home feature support sends the required `x-app-ver: 2.12.0` and
 `x-platform: android` compatibility headers verified in the Weiser APK. It reads
 the account's `brandname` to send `x-app-name: Weiser` or `Kwikset` (the default
@@ -940,7 +949,7 @@ bodies. Known ID tokens, access tokens, and refresh tokens are replaced with
 `<REDACTED>` in the body. Other personal information or secrets echoed by the
 server may still appear, so review and redact before sharing. Action results,
 authentication, and retry behavior are unchanged. This diagnostic capture does
-not add the device headers or switch API hosts.
+not itself change request headers or select a different API host.
 
 Turn it off after capturing the event:
 
