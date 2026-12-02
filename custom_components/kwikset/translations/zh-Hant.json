@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "取得裝置狀態證明",
+            "description": "從雲端查詢裝置狀態證明，不變更門鎖設定或 HA 狀態。傳回原始回應。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "取得韌體資訊",
+            "description": "從雲端查詢韌體資訊，不變更門鎖設定或 HA 狀態。傳回原始回應。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "use_app_endpoint": {
+                    "name": "使用應用程式端點",
+                    "description": "僅針對此要求使用行動應用程式的 API 主機，而非預設 API 主機。預設為停用。"
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "取得韌體更新狀態",
+            "description": "從雲端查詢韌體更新狀態，不變更門鎖設定或 HA 狀態。傳回原始回應。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "取得自動更新設定",
+            "description": "從雲端查詢自動更新設定，不變更門鎖設定或 HA 狀態。傳回原始回應。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "取得產品/SKU 資訊",
+            "description": "從雲端查詢產品/SKU 資訊，不變更門鎖設定或 HA 狀態。傳回原始回應。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "use_app_endpoint": {
+                    "name": "使用應用程式端點",
+                    "description": "僅針對此要求使用行動應用程式的 API 主機，而非預設 API 主機。預設為停用。"
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "取得家庭/裝置支援的功能",
+            "description": "從雲端查詢家庭/裝置支援的功能，不變更門鎖設定或 HA 狀態。傳回原始回應。",
+            "fields": {
+                "config_entry_id": {
+                    "name": "設定項目",
+                    "description": "此家庭的 Kwikset 整合項目。"
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "取得存取碼儲存位置 CRC",
+            "description": "查詢所選存取碼 CRC 索引。預設傳回雲端原始 JSON；可選擇等待相符的 WebSocket 回應。不解析占用情況，也不變更已儲存的存取碼。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "index": {
+                    "name": "索引",
+                    "description": "端點的數字索引（0-255）。整合會依應用程式要求格式化 URL。有效的儲存位置/區塊索引取決於門鎖。"
+                },
+                "wait_for_update": {
+                    "name": "等待回應",
+                    "description": "擷取與要求權杖相符的 WebSocket 回應。傳回包含確認回應與原始回應的擷取結果。"
+                },
+                "timeout": {
+                    "name": "回應逾時",
+                    "description": "收到 HTTP 確認後的等待秒數（1–30，預設 20）。僅在啟用「等待回應」時使用。"
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "取得 8 個存取碼組成的區塊的 CRC",
+            "description": "查詢所選存取碼 CRC 索引。預設傳回雲端原始 JSON；可選擇等待相符的 WebSocket 回應。不解析占用情況，也不變更已儲存的存取碼。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "index": {
+                    "name": "索引",
+                    "description": "端點的數字索引（0-255）。整合會依應用程式要求格式化 URL。有效的儲存位置/區塊索引取決於門鎖。"
+                },
+                "wait_for_update": {
+                    "name": "等待回應",
+                    "description": "擷取與要求權杖相符的 WebSocket 回應。傳回包含確認回應與原始回應的擷取結果。"
+                },
+                "timeout": {
+                    "name": "回應逾時",
+                    "description": "收到 HTTP 確認後的等待秒數（1–30，預設 20）。僅在啟用「等待回應」時使用。"
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "取得 64 個存取碼組成的區塊的 CRC",
+            "description": "查詢所選存取碼 CRC 索引。預設傳回雲端原始 JSON；可選擇等待相符的 WebSocket 回應。不解析占用情況，也不變更已儲存的存取碼。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "index": {
+                    "name": "索引",
+                    "description": "端點的數字索引（0-255）。整合會依應用程式要求格式化 URL。有效的儲存位置/區塊索引取決於門鎖。"
+                },
+                "wait_for_update": {
+                    "name": "等待回應",
+                    "description": "擷取與要求權杖相符的 WebSocket 回應。傳回包含確認回應與原始回應的擷取結果。"
+                },
+                "timeout": {
+                    "name": "回應逾時",
+                    "description": "收到 HTTP 確認後的等待秒數（1–30，預設 20）。僅在啟用「等待回應」時使用。"
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "取得遠端存取碼 CRC",
+            "description": "查詢遠端存取碼的總檢查碼，不變更門鎖或 HA 追蹤資料。傳回雲端原始回應，而非存取碼數量。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "取得雲端存取碼",
+            "description": "直接從 Kwikset 雲端查詢存取碼，不變更 HA 追蹤資料。回應可能包含 PIN 碼與個人資訊。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "取得存取碼同步狀態",
+            "description": "查詢建立或編輯存取碼要求的雲端同步狀態，不變更門鎖或 HA 追蹤資料。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "token": {
+                    "name": "操作權杖",
+                    "description": "建立或編輯存取碼動作傳回的權杖。"
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "探索存取碼",
+            "description": "探索已占用的儲存位置並更新依探索結果運作的感測器。無法使用的儲存位置會從觀測數量中排除，但不會刪除已儲存的程式設定中繼資料。未知回應會保留先前的觀測結果。",
+            "fields": {
+                "device_id": {
+                    "name": "裝置",
+                    "description": "Kwikset 門鎖裝置。"
+                },
+                "start_index": {
+                    "name": "第一個儲存位置",
+                    "description": "要查詢的第一個索引（0–255，預設 0）。"
+                },
+                "end_index": {
+                    "name": "最後一個儲存位置",
+                    "description": "最後一個索引，包含該索引（0–255，預設 7）。每次呼叫最多 16 個儲存位置。"
+                },
+                "timeout": {
+                    "name": "回應逾時",
+                    "description": "每個儲存位置收到 HTTP 確認後的等待秒數（1–30，預設 5）。"
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "門的位置"
+            },
+            "firmware_update_available": {
+                "name": "有可用的韌體更新"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "裝置狀態證明查詢失敗（{error_detail}）。"
+        },
+        "get_firmware_info_failed": {
+            "message": "韌體資訊查詢失敗（{error_detail}）。"
+        },
+        "get_firmware_update_status_failed": {
+            "message": "韌體更新狀態查詢失敗（{error_detail}）。"
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "自動更新設定查詢失敗（{error_detail}）。"
+        },
+        "get_product_info_failed": {
+            "message": "產品/SKU 資訊查詢失敗（{error_detail}）。"
+        },
+        "get_home_feature_support_failed": {
+            "message": "家庭/裝置支援功能查詢失敗（{error_detail}）。"
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "存取碼儲存位置 CRC 查詢失敗（{error_detail}）。"
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "8 個存取碼組成的區塊的 CRC 查詢失敗（{error_detail}）。"
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "64 個存取碼組成的區塊的 CRC 查詢失敗（{error_detail}）。"
+        },
+        "get_access_code_crc_failed": {
+            "message": "遠端存取碼 CRC 查詢失敗（{error_detail}）。"
+        },
+        "get_access_codes_failed": {
+            "message": "雲端存取碼查詢失敗（{error_detail}）。"
+        },
+        "get_access_code_status_failed": {
+            "message": "存取碼同步狀態查詢失敗（{error_detail}）。"
+        },
+        "discover_access_codes_failed": {
+            "message": "存取碼探索失敗（{error_detail}）。"
         }
     },
     "issues": {

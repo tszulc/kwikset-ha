@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "기기 상태 증명 가져오기",
+            "description": "잠금 장치 설정이나 HA 상태를 변경하지 않고 클라우드에서 기기 상태 증명을 조회합니다. 원본 응답을 반환합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "펌웨어 정보 가져오기",
+            "description": "잠금 장치 설정이나 HA 상태를 변경하지 않고 클라우드에서 펌웨어 정보를 조회합니다. 원본 응답을 반환합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "use_app_endpoint": {
+                    "name": "앱 엔드포인트 사용",
+                    "description": "이 요청에만 기본 API 호스트 대신 모바일 앱의 API 호스트를 사용합니다. 기본값은 비활성화입니다."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "펌웨어 업데이트 상태 가져오기",
+            "description": "잠금 장치 설정이나 HA 상태를 변경하지 않고 클라우드에서 펌웨어 업데이트 상태를 조회합니다. 원본 응답을 반환합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "자동 업데이트 설정 가져오기",
+            "description": "잠금 장치 설정이나 HA 상태를 변경하지 않고 클라우드에서 자동 업데이트 설정을 조회합니다. 원본 응답을 반환합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "제품/SKU 정보 가져오기",
+            "description": "잠금 장치 설정이나 HA 상태를 변경하지 않고 클라우드에서 제품/SKU 정보를 조회합니다. 원본 응답을 반환합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "use_app_endpoint": {
+                    "name": "앱 엔드포인트 사용",
+                    "description": "이 요청에만 기본 API 호스트 대신 모바일 앱의 API 호스트를 사용합니다. 기본값은 비활성화입니다."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "홈/기기 지원 기능 가져오기",
+            "description": "잠금 장치 설정이나 HA 상태를 변경하지 않고 클라우드에서 홈/기기 지원 기능을 조회합니다. 원본 응답을 반환합니다.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "구성 항목",
+                    "description": "홈의 Kwikset 통합 항목."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "출입 코드 슬롯 CRC 가져오기",
+            "description": "선택한 출입 코드 CRC 인덱스를 조회합니다. 기본적으로 클라우드 원본 JSON을 반환하며, 선택적으로 일치하는 WebSocket 응답을 기다립니다. 슬롯 사용 여부를 해석하거나 저장된 코드를 변경하지 않습니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "index": {
+                    "name": "인덱스",
+                    "description": "숫자형 엔드포인트 인덱스(0-255). 통합은 앱 요구 사항에 맞게 URL 형식을 지정합니다. 유효한 슬롯/블록 인덱스는 잠금 장치에 따라 다릅니다."
+                },
+                "wait_for_update": {
+                    "name": "응답 대기",
+                    "description": "요청 토큰과 일치하는 WebSocket 응답을 캡처합니다. 확인 응답과 원본 응답이 포함된 캡처 결과를 반환합니다."
+                },
+                "timeout": {
+                    "name": "응답 제한 시간",
+                    "description": "HTTP 확인 응답 후 대기 시간(초, 1–30, 기본값 20). '응답 대기'가 활성화된 경우에만 사용됩니다."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "출입 코드 8개 블록 CRC 가져오기",
+            "description": "선택한 출입 코드 CRC 인덱스를 조회합니다. 기본적으로 클라우드 원본 JSON을 반환하며, 선택적으로 일치하는 WebSocket 응답을 기다립니다. 슬롯 사용 여부를 해석하거나 저장된 코드를 변경하지 않습니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "index": {
+                    "name": "인덱스",
+                    "description": "숫자형 엔드포인트 인덱스(0-255). 통합은 앱 요구 사항에 맞게 URL 형식을 지정합니다. 유효한 슬롯/블록 인덱스는 잠금 장치에 따라 다릅니다."
+                },
+                "wait_for_update": {
+                    "name": "응답 대기",
+                    "description": "요청 토큰과 일치하는 WebSocket 응답을 캡처합니다. 확인 응답과 원본 응답이 포함된 캡처 결과를 반환합니다."
+                },
+                "timeout": {
+                    "name": "응답 제한 시간",
+                    "description": "HTTP 확인 응답 후 대기 시간(초, 1–30, 기본값 20). '응답 대기'가 활성화된 경우에만 사용됩니다."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "출입 코드 64개 블록 CRC 가져오기",
+            "description": "선택한 출입 코드 CRC 인덱스를 조회합니다. 기본적으로 클라우드 원본 JSON을 반환하며, 선택적으로 일치하는 WebSocket 응답을 기다립니다. 슬롯 사용 여부를 해석하거나 저장된 코드를 변경하지 않습니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "index": {
+                    "name": "인덱스",
+                    "description": "숫자형 엔드포인트 인덱스(0-255). 통합은 앱 요구 사항에 맞게 URL 형식을 지정합니다. 유효한 슬롯/블록 인덱스는 잠금 장치에 따라 다릅니다."
+                },
+                "wait_for_update": {
+                    "name": "응답 대기",
+                    "description": "요청 토큰과 일치하는 WebSocket 응답을 캡처합니다. 확인 응답과 원본 응답이 포함된 캡처 결과를 반환합니다."
+                },
+                "timeout": {
+                    "name": "응답 제한 시간",
+                    "description": "HTTP 확인 응답 후 대기 시간(초, 1–30, 기본값 20). '응답 대기'가 활성화된 경우에만 사용됩니다."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "원격 출입 코드 CRC 가져오기",
+            "description": "잠금 장치나 HA 추적 데이터를 변경하지 않고 원격 출입 코드 전체의 체크섬을 조회합니다. 코드 개수가 아닌 클라우드 원본 응답을 반환합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "클라우드 출입 코드 가져오기",
+            "description": "HA 추적 데이터를 변경하지 않고 Kwikset 클라우드에서 출입 코드를 직접 조회합니다. 응답에 PIN과 개인정보가 포함될 수 있습니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "출입 코드 동기화 상태 가져오기",
+            "description": "잠금 장치나 HA 추적 데이터를 변경하지 않고 출입 코드 생성 또는 수정 요청의 클라우드 동기화 상태를 조회합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "token": {
+                    "name": "작업 토큰",
+                    "description": "출입 코드 생성 또는 수정 작업에서 반환된 토큰."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "출입 코드 검색",
+            "description": "사용 중인 슬롯을 검색하고 검색 결과를 기반으로 하는 센서를 업데이트합니다. 사용할 수 없는 슬롯은 저장된 프로그래밍 메타데이터를 삭제하지 않고 관측된 개수에서 제외합니다. 알 수 없는 응답은 이전 관측 결과를 유지합니다.",
+            "fields": {
+                "device_id": {
+                    "name": "기기",
+                    "description": "Kwikset 잠금 장치."
+                },
+                "start_index": {
+                    "name": "첫 번째 슬롯",
+                    "description": "조회할 첫 번째 인덱스(0–255, 기본값 0)."
+                },
+                "end_index": {
+                    "name": "마지막 슬롯",
+                    "description": "마지막 인덱스(해당 값 포함, 0–255, 기본값 7). 호출당 최대 16개 슬롯."
+                },
+                "timeout": {
+                    "name": "응답 제한 시간",
+                    "description": "각 슬롯의 HTTP 확인 응답 후 대기 시간(초, 1–30, 기본값 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "문 위치"
+            },
+            "firmware_update_available": {
+                "name": "펌웨어 업데이트 사용 가능"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "기기 상태 증명 조회에 실패했습니다({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "펌웨어 정보 조회에 실패했습니다({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "펌웨어 업데이트 상태 조회에 실패했습니다({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "자동 업데이트 설정 조회에 실패했습니다({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "제품/SKU 정보 조회에 실패했습니다({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "홈/기기 지원 기능 조회에 실패했습니다({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "출입 코드 슬롯 CRC 조회에 실패했습니다({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "출입 코드 8개 블록 CRC 조회에 실패했습니다({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "출입 코드 64개 블록 CRC 조회에 실패했습니다({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "원격 출입 코드 CRC 조회에 실패했습니다({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "클라우드 출입 코드 조회에 실패했습니다({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "출입 코드 동기화 상태 조회에 실패했습니다({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "출입 코드 검색에 실패했습니다({error_detail})."
         }
     },
     "issues": {

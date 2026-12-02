@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Obtener prueba de estado del dispositivo",
+            "description": "Consultar la prueba de estado del dispositivo en la nube sin cambiar los ajustes de la cerradura ni el estado de HA. Devuelve la respuesta sin procesar.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Obtener información del firmware",
+            "description": "Consultar la información del firmware en la nube sin cambiar los ajustes de la cerradura ni el estado de HA. Devuelve la respuesta sin procesar.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Usar el punto de conexión de la aplicación",
+                    "description": "Consultar el servidor API de la aplicación móvil en lugar del servidor API predeterminado solo para esta solicitud. Desactivado por defecto."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Obtener el estado de actualización del firmware",
+            "description": "Consultar el estado de actualización del firmware en la nube sin cambiar los ajustes de la cerradura ni el estado de HA. Devuelve la respuesta sin procesar.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Obtener los ajustes de actualización automática",
+            "description": "Consultar los ajustes de actualización automática en la nube sin cambiar los ajustes de la cerradura ni el estado de HA. Devuelve la respuesta sin procesar.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Obtener información del producto/SKU",
+            "description": "Consultar la información del producto/SKU en la nube sin cambiar los ajustes de la cerradura ni el estado de HA. Devuelve la respuesta sin procesar.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Usar el punto de conexión de la aplicación",
+                    "description": "Consultar el servidor API de la aplicación móvil en lugar del servidor API predeterminado solo para esta solicitud. Desactivado por defecto."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Obtener las funciones compatibles del hogar/dispositivo",
+            "description": "Consultar las funciones compatibles del hogar/dispositivo en la nube sin cambiar los ajustes de la cerradura ni el estado de HA. Devuelve la respuesta sin procesar.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entrada de configuración",
+                    "description": "La entrada de la integración Kwikset para el hogar."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "Obtener el CRC de una posición de código de acceso",
+            "description": "Consultar el índice CRC de código de acceso seleccionado. Por defecto devuelve el JSON sin procesar de la nube; permite esperar la respuesta WebSocket correspondiente. No interpreta la ocupación ni cambia los códigos guardados.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "index": {
+                    "name": "Índice",
+                    "description": "Índice numérico del punto de conexión (0-255). La integración formatea la URL según los requisitos de la aplicación. Los índices válidos de posición/bloque dependen de la cerradura."
+                },
+                "wait_for_update": {
+                    "name": "Esperar respuesta",
+                    "description": "Capturar la respuesta WebSocket que coincida con el token de la solicitud. Devuelve el resultado de captura con la confirmación y la respuesta sin procesar."
+                },
+                "timeout": {
+                    "name": "Tiempo de espera de respuesta",
+                    "description": "Segundos de espera tras la confirmación HTTP (1–30; 20 por defecto). Solo se utiliza si «Esperar respuesta» está activado."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "Obtener el CRC de un bloque de 8 códigos de acceso",
+            "description": "Consultar el índice CRC de código de acceso seleccionado. Por defecto devuelve el JSON sin procesar de la nube; permite esperar la respuesta WebSocket correspondiente. No interpreta la ocupación ni cambia los códigos guardados.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "index": {
+                    "name": "Índice",
+                    "description": "Índice numérico del punto de conexión (0-255). La integración formatea la URL según los requisitos de la aplicación. Los índices válidos de posición/bloque dependen de la cerradura."
+                },
+                "wait_for_update": {
+                    "name": "Esperar respuesta",
+                    "description": "Capturar la respuesta WebSocket que coincida con el token de la solicitud. Devuelve el resultado de captura con la confirmación y la respuesta sin procesar."
+                },
+                "timeout": {
+                    "name": "Tiempo de espera de respuesta",
+                    "description": "Segundos de espera tras la confirmación HTTP (1–30; 20 por defecto). Solo se utiliza si «Esperar respuesta» está activado."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "Obtener el CRC de un bloque de 64 códigos de acceso",
+            "description": "Consultar el índice CRC de código de acceso seleccionado. Por defecto devuelve el JSON sin procesar de la nube; permite esperar la respuesta WebSocket correspondiente. No interpreta la ocupación ni cambia los códigos guardados.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "index": {
+                    "name": "Índice",
+                    "description": "Índice numérico del punto de conexión (0-255). La integración formatea la URL según los requisitos de la aplicación. Los índices válidos de posición/bloque dependen de la cerradura."
+                },
+                "wait_for_update": {
+                    "name": "Esperar respuesta",
+                    "description": "Capturar la respuesta WebSocket que coincida con el token de la solicitud. Devuelve el resultado de captura con la confirmación y la respuesta sin procesar."
+                },
+                "timeout": {
+                    "name": "Tiempo de espera de respuesta",
+                    "description": "Segundos de espera tras la confirmación HTTP (1–30; 20 por defecto). Solo se utiliza si «Esperar respuesta» está activado."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "Obtener el CRC de los códigos de acceso remotos",
+            "description": "Consultar la suma de comprobación global de los códigos de acceso remotos sin cambiar la cerradura ni los datos de seguimiento de HA. Devuelve la respuesta sin procesar de la nube, no el número de códigos.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Obtener los códigos de acceso de la nube",
+            "description": "Consultar los códigos de acceso directamente en la nube de Kwikset sin cambiar los datos de seguimiento de HA. La respuesta puede contener PIN e información personal.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Obtener el estado de sincronización de los códigos de acceso",
+            "description": "Consultar el estado de sincronización en la nube de una solicitud de creación o edición de código de acceso sin cambiar la cerradura ni los datos de seguimiento de HA.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "token": {
+                    "name": "Token de operación",
+                    "description": "El token devuelto por la acción de crear o editar un código de acceso."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Detectar códigos de acceso",
+            "description": "Detectar las posiciones ocupadas y actualizar el sensor basado en la detección. Las posiciones no disponibles se excluyen del recuento observado sin borrar los metadatos de programación guardados. Las respuestas desconocidas conservan las observaciones anteriores.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La cerradura Kwikset."
+                },
+                "start_index": {
+                    "name": "Primera posición",
+                    "description": "Primer índice que se consulta (0–255; 0 por defecto)."
+                },
+                "end_index": {
+                    "name": "Última posición",
+                    "description": "Último índice, incluido (0–255; 7 por defecto). Máximo de 16 posiciones por llamada."
+                },
+                "timeout": {
+                    "name": "Tiempo de espera de respuesta",
+                    "description": "Segundos de espera por posición tras su confirmación HTTP (1–30; 5 por defecto)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Posición de la puerta"
+            },
+            "firmware_update_available": {
+                "name": "Actualización de firmware disponible"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Error al consultar la prueba de estado del dispositivo ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Error al consultar la información del firmware ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Error al consultar el estado de actualización del firmware ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Error al consultar los ajustes de actualización automática ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Error al consultar la información del producto/SKU ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Error al consultar las funciones compatibles del hogar/dispositivo ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "Error al consultar el CRC de la posición de código de acceso ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "Error al consultar el CRC del bloque de 8 códigos de acceso ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "Error al consultar el CRC del bloque de 64 códigos de acceso ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "Error al consultar el CRC de los códigos de acceso remotos ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Error al consultar los códigos de acceso de la nube ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Error al consultar el estado de sincronización de los códigos de acceso ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Error al detectar los códigos de acceso ({error_detail})."
         }
     },
     "issues": {

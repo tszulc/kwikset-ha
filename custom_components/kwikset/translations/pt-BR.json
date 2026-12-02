@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Obter comprovação de status do dispositivo",
+            "description": "Consultar a comprovação de status do dispositivo na nuvem sem alterar as configurações da fechadura nem o estado do HA. Retorna a resposta bruta.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Obter informações do firmware",
+            "description": "Consultar as informações do firmware na nuvem sem alterar as configurações da fechadura nem o estado do HA. Retorna a resposta bruta.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Usar o endpoint do aplicativo",
+                    "description": "Consultar o host da API do aplicativo móvel em vez do host padrão da API apenas para esta solicitação. Desativado por padrão."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Obter o status de atualização do firmware",
+            "description": "Consultar o status de atualização do firmware na nuvem sem alterar as configurações da fechadura nem o estado do HA. Retorna a resposta bruta.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Obter as configurações de atualização automática",
+            "description": "Consultar as configurações de atualização automática na nuvem sem alterar as configurações da fechadura nem o estado do HA. Retorna a resposta bruta.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Obter informações do produto/SKU",
+            "description": "Consultar as informações do produto/SKU na nuvem sem alterar as configurações da fechadura nem o estado do HA. Retorna a resposta bruta.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Usar o endpoint do aplicativo",
+                    "description": "Consultar o host da API do aplicativo móvel em vez do host padrão da API apenas para esta solicitação. Desativado por padrão."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Obter os recursos compatíveis da casa/dispositivo",
+            "description": "Consultar os recursos compatíveis da casa/dispositivo na nuvem sem alterar as configurações da fechadura nem o estado do HA. Retorna a resposta bruta.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Entrada de configuração",
+                    "description": "A entrada da integração Kwikset para a casa."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "Obter o CRC de uma posição de código de acesso",
+            "description": "Consultar o índice CRC de código de acesso selecionado. Por padrão, retorna o JSON bruto da nuvem; permite aguardar a resposta WebSocket correspondente. Não interpreta a ocupação nem altera os códigos salvos.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "index": {
+                    "name": "Índice",
+                    "description": "Índice numérico do endpoint (0-255). A integração formata a URL conforme os requisitos do aplicativo. Os índices válidos de posição/bloco dependem da fechadura."
+                },
+                "wait_for_update": {
+                    "name": "Aguardar resposta",
+                    "description": "Capturar a resposta WebSocket correspondente ao token da solicitação. Retorna o resultado da captura com a confirmação e a resposta bruta."
+                },
+                "timeout": {
+                    "name": "Tempo limite da resposta",
+                    "description": "Segundos de espera após a confirmação HTTP (1–30; padrão 20). Usado apenas quando «Aguardar resposta» está ativado."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "Obter o CRC de um bloco de 8 códigos de acesso",
+            "description": "Consultar o índice CRC de código de acesso selecionado. Por padrão, retorna o JSON bruto da nuvem; permite aguardar a resposta WebSocket correspondente. Não interpreta a ocupação nem altera os códigos salvos.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "index": {
+                    "name": "Índice",
+                    "description": "Índice numérico do endpoint (0-255). A integração formata a URL conforme os requisitos do aplicativo. Os índices válidos de posição/bloco dependem da fechadura."
+                },
+                "wait_for_update": {
+                    "name": "Aguardar resposta",
+                    "description": "Capturar a resposta WebSocket correspondente ao token da solicitação. Retorna o resultado da captura com a confirmação e a resposta bruta."
+                },
+                "timeout": {
+                    "name": "Tempo limite da resposta",
+                    "description": "Segundos de espera após a confirmação HTTP (1–30; padrão 20). Usado apenas quando «Aguardar resposta» está ativado."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "Obter o CRC de um bloco de 64 códigos de acesso",
+            "description": "Consultar o índice CRC de código de acesso selecionado. Por padrão, retorna o JSON bruto da nuvem; permite aguardar a resposta WebSocket correspondente. Não interpreta a ocupação nem altera os códigos salvos.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "index": {
+                    "name": "Índice",
+                    "description": "Índice numérico do endpoint (0-255). A integração formata a URL conforme os requisitos do aplicativo. Os índices válidos de posição/bloco dependem da fechadura."
+                },
+                "wait_for_update": {
+                    "name": "Aguardar resposta",
+                    "description": "Capturar a resposta WebSocket correspondente ao token da solicitação. Retorna o resultado da captura com a confirmação e a resposta bruta."
+                },
+                "timeout": {
+                    "name": "Tempo limite da resposta",
+                    "description": "Segundos de espera após a confirmação HTTP (1–30; padrão 20). Usado apenas quando «Aguardar resposta» está ativado."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "Obter o CRC dos códigos de acesso remotos",
+            "description": "Consultar a soma de verificação global dos códigos de acesso remotos sem alterar a fechadura nem os dados de acompanhamento do HA. Retorna a resposta bruta da nuvem, não a contagem de códigos.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Obter os códigos de acesso da nuvem",
+            "description": "Consultar os códigos de acesso diretamente na nuvem Kwikset sem alterar os dados de acompanhamento do HA. A resposta pode conter PINs e informações pessoais.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Obter o status de sincronização dos códigos de acesso",
+            "description": "Consultar o status de sincronização na nuvem de uma solicitação de criação ou edição de código de acesso sem alterar a fechadura nem os dados de acompanhamento do HA.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "token": {
+                    "name": "Token da operação",
+                    "description": "O token retornado pela ação de criação ou edição de um código de acesso."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Descobrir códigos de acesso",
+            "description": "Descobrir posições ocupadas e atualizar o sensor baseado na descoberta. As posições indisponíveis são excluídas da contagem observada sem excluir os metadados de programação salvos. As respostas desconhecidas preservam as observações anteriores.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "A fechadura Kwikset."
+                },
+                "start_index": {
+                    "name": "Primeira posição",
+                    "description": "Primeiro índice a consultar (0–255; padrão 0)."
+                },
+                "end_index": {
+                    "name": "Última posição",
+                    "description": "Último índice, inclusive (0–255; padrão 7). No máximo 16 posições por chamada."
+                },
+                "timeout": {
+                    "name": "Tempo limite da resposta",
+                    "description": "Segundos de espera por posição após sua confirmação HTTP (1–30; padrão 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Posição da porta"
+            },
+            "firmware_update_available": {
+                "name": "Atualização de firmware disponível"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Falha ao consultar a comprovação de status do dispositivo ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Falha ao consultar as informações do firmware ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Falha ao consultar o status de atualização do firmware ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Falha ao consultar as configurações de atualização automática ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Falha ao consultar as informações do produto/SKU ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Falha ao consultar os recursos compatíveis da casa/dispositivo ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "Falha ao consultar o CRC da posição de código de acesso ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "Falha ao consultar o CRC do bloco de 8 códigos de acesso ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "Falha ao consultar o CRC do bloco de 64 códigos de acesso ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "Falha ao consultar o CRC dos códigos de acesso remotos ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Falha ao consultar os códigos de acesso da nuvem ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Falha ao consultar o status de sincronização dos códigos de acesso ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Falha ao descobrir os códigos de acesso ({error_detail})."
         }
     },
     "issues": {
