@@ -17,11 +17,13 @@ import asyncio
 import json
 from collections.abc import Awaitable
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from typing import TYPE_CHECKING
 from typing import Any
+from typing import NoReturn
 from typing import TypedDict
 from typing import TypeVar
 
@@ -31,6 +33,7 @@ from aiokwikset import AccessCodeSchedule  # type: ignore[attr-defined]
 from aiokwikset import MqttCommandType  # type: ignore[attr-defined]
 from aiokwikset import parse_lock_mq_response  # type: ignore[attr-defined]
 from aiokwikset import parse_single_access_code_crc  # type: ignore[attr-defined]
+from aiokwikset.access_code import build_delete_message
 from aiokwikset.const import API_BASE_URL
 from aiokwikset.errors import ConnectionError as KwiksetConnectionError
 from aiokwikset.errors import RequestError
@@ -239,7 +242,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             translation_key="api_error",
         ) from last_error
 
-    def _raise_auth_failed(self, err: Exception) -> None:
+    def _raise_auth_failed(self, err: Exception) -> NoReturn:
         """Raise ConfigEntryAuthFailed and create a repair issue."""
         ir.async_create_issue(
             self.hass,
@@ -518,11 +521,11 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         # Process access code operation responses
         mq_response_raw = event_data.get(_KEY_LOCK_MQ_RESPONSE)
-        if mq_response_raw:
+        if mq_response_raw and event_data.get("issyncsuccess") is not False:
             self._handle_lock_mq_response(mq_response_raw)
 
         single_crc_raw = event_data.get(_KEY_SINGLE_ACCESS_CODE_CRC)
-        if single_crc_raw:
+        if single_crc_raw and event_data.get("issyncsuccess") is not False:
             self._handle_single_access_code_crc(single_crc_raw)
 
         # Diagnostic CRC replies are not slot snapshots. Merge only structured data.
@@ -903,7 +906,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             parsed = parse_lock_mq_response(raw)
         except Exception:
             LOGGER.debug(
-                "Could not parse lockmqresponse for %s",
+                "Unrecognized lock response format for %s",
                 self.device_id,
             )
             return
@@ -918,10 +921,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         if parsed.command == MqttCommandType.SET_ACCESS_CODE:
             if parsed.slot_index is not None:
-                self.hass.async_create_task(
-                    self.async_resolve_pending_slot(parsed.slot_index),
-                    eager_start=False,
-                )
                 self._device_reported_slots[parsed.slot_index] = AccessCodeSlotData(
                     slot=parsed.slot_index,
                     occupied=True,
@@ -968,10 +967,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 occupied=True,
                 crc_token=parsed.crc_token,
                 raw_data=str(raw),
-            )
-            self.hass.async_create_task(
-                self.async_resolve_pending_slot(parsed.slot_index),
-                eager_start=False,
             )
 
     # -------------------------------------------------------------------------
@@ -1057,21 +1052,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Remove all tracked access codes for this device."""
         if self._access_code_store_data.pop(self.device_id, None) is not None:
             await self._async_save_store()
-
-    async def async_resolve_pending_slot(self, actual_slot: int) -> None:
-        """Migrate a pending slot-0 entry to its actual assigned slot."""
-        device_store = self._access_code_store_data.get(self.device_id, {})
-        pending = device_store.pop("0", None)
-        if pending and pending.get("source") == "ha":
-            pending["slot"] = actual_slot
-            pending["last_updated"] = datetime.now(tz=UTC).isoformat()
-            device_store[str(actual_slot)] = pending
-            await self._async_save_store()
-            LOGGER.debug(
-                "Resolved pending access code to slot %d on %s",
-                actual_slot,
-                self.device_id,
-            )
 
     async def _async_save_store(self) -> None:
         """Persist access code metadata to disk."""
@@ -1189,6 +1169,88 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             self.device_id,
             token,
             reauth_on_failure=False,
+        )
+
+    async def async_confirm_access_code_operation(
+        self, query: Callable[[], Awaitable[Any]], *, wait_seconds: float = 20
+    ) -> dict[str, Any]:
+        """Submit once and await a token-matched device acknowledgement."""
+        future: asyncio.Future[dict[str, Any]] = self.hass.loop.create_future()
+        early: dict[str, dict[str, Any]] = {}
+        token: str | None = None
+
+        @callback
+        def receive(event: dict[str, Any]) -> None:
+            if future.done() or event.get("deviceid") != self.device_id:
+                return
+            raw = event.get(_KEY_LOCK_MQ_RESPONSE)
+            if not isinstance(raw, str) or len(parts := raw.split(",")) != 3:
+                return
+            if not isinstance(event.get("issyncsuccess"), bool):
+                return
+            assigned_slot = None
+            try:
+                command = int(parts[2], 16)
+            except ValueError:
+                return
+            with suppress(ValueError, TypeError):
+                assigned_slot = parse_lock_mq_response(raw).slot_index
+            reply = {
+                "status": "confirmed" if event["issyncsuccess"] else "failed",
+                "assigned_slot": assigned_slot,
+                "command": command,
+            }
+            request_token = parts[0].strip()
+            if token is None:
+                early[request_token] = reply
+            elif request_token == token:
+                future.set_result(reply)
+
+        self._access_code_reply_listeners.add(receive)
+        try:
+            response = await query()
+            if isinstance(response, dict):
+                data = response.get("data")
+                raw_token = (
+                    data[0].get("token")
+                    if isinstance(data, list) and data and isinstance(data[0], dict)
+                    else None
+                )
+            else:
+                raw_token = getattr(response, "token", None)
+            if (
+                not isinstance(raw_token, (str, int))
+                or isinstance(raw_token, bool)
+                or not str(raw_token).strip()
+            ):
+                return {"token": None, "status": "missing_token", "assigned_slot": None}
+            token = str(raw_token).strip()
+            if token in early:
+                future.set_result(early[token])
+            early.clear()
+            try:
+                result = await asyncio.wait_for(future, timeout=wait_seconds)
+            except TimeoutError:
+                result = {"status": "unconfirmed", "assigned_slot": None}
+            return {"token": token, **result}
+        finally:
+            self._access_code_reply_listeners.discard(receive)
+            if not future.done():
+                future.cancel()
+
+    async def async_refresh_access_code_inventory(self, slot: int) -> str:
+        """Refresh observed occupancy without retrying a successful mutation."""
+        try:
+            result = await self.async_discover_access_codes(
+                slot if slot > 0 else 0, slot if slot > 0 else 15, wait_seconds=5
+            )
+        except Exception:
+            LOGGER.debug("Access-code inventory refresh failed for %s", self.device_id)
+            return "failed"
+        return (
+            "completed"
+            if all(s["status"] in {"occupied", "unavailable"} for s in result["slots"])
+            else "unconfirmed"
         )
 
     async def get_access_code_crc(self) -> dict[str, Any]:
@@ -1457,6 +1519,20 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
+    async def _async_access_code_mutation(
+        self, query: Callable[..., Awaitable[_T]], *args: Any, **kwargs: Any
+    ) -> _T:
+        """Preserve auth handling without integration-level mutation retries."""
+        try:
+            async with asyncio.timeout(AUTH_CALL_TIMEOUT_SECONDS):
+                return await query(*args, **kwargs)
+        except (TokenExpiredError, Unauthenticated) as err:
+            self._raise_auth_failed(err)
+        except (TimeoutError, RequestError, KwiksetConnectionError) as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="api_error"
+            ) from err
+
     async def create_access_code(
         self,
         code: str,
@@ -1467,7 +1543,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> AccessCodeResult:
         """Create an access code on the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
+        result = await self._async_access_code_mutation(
             self.api_client.device.create_access_code,  # type: ignore[attr-defined]
             self.device_id,
             code,
@@ -1476,9 +1552,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             slot=slot,
             enabled=enabled,
         )
-        LOGGER.debug(
-            "Access code created for %s: token=%s", self.device_id, result.token
-        )
+        LOGGER.debug("Access-code create submitted for %s", self.device_id)
         return result
 
     async def edit_access_code(
@@ -1491,7 +1565,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> AccessCodeResult:
         """Edit an existing access code on the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
+        result = await self._async_access_code_mutation(
             self.api_client.device.edit_access_code,  # type: ignore[attr-defined]
             self.device_id,
             code,
@@ -1500,7 +1574,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             slot,
             enabled=enabled,
         )
-        LOGGER.debug("Access code edited for %s slot %d", self.device_id, slot)
+        LOGGER.debug("Access-code edit submitted for %s slot %d", self.device_id, slot)
         return result
 
     async def disable_access_code(
@@ -1546,12 +1620,16 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     async def delete_access_code(self, slot: int) -> dict[str, Any]:
         """Delete a single access code from the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
-            self.api_client.device.delete_access_code,  # type: ignore[attr-defined]
-            self.device_id,
-            slot,
+        # The library's pre-check uses the unsupported cloud list GET.
+        result = await self._async_access_code_mutation(
+            self.api_client._request,
+            "delete",
+            f"{API_BASE_URL}/prod_v1/devices/{self.device_id}/accesscode",
+            data=json.dumps({"message": build_delete_message(slot)}),
         )
-        LOGGER.debug("Access code deleted from %s slot %d", self.device_id, slot)
+        LOGGER.debug(
+            "Access-code delete submitted for %s slot %d", self.device_id, slot
+        )
         return result
 
     async def delete_all_access_codes(self) -> dict[str, Any]:

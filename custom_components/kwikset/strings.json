@@ -3,7 +3,7 @@
     "services": {
         "create_access_code": {
             "name": "Create access code",
-            "description": "Create a new access code on a Kwikset smart lock.",
+            "description": "Submit an access-code create request and wait up to 20 seconds for token-matched WebSocket confirmation. Metadata changes only on confirmed success, followed by discovery. An unconfirmed request may still have reached the lock; check discovery before retrying.",
             "fields": {
                 "device_id": {
                     "name": "Device",
@@ -49,7 +49,7 @@
         },
         "edit_access_code": {
             "name": "Edit access code",
-            "description": "Edit an existing access code on a Kwikset smart lock.",
+            "description": "Submit an access-code edit request and wait up to 20 seconds for token-matched WebSocket confirmation. Metadata changes only on confirmed success, followed by discovery. An unconfirmed request may still have reached the lock; check discovery before retrying.",
             "fields": {
                 "device_id": {
                     "name": "Device",
@@ -187,7 +187,7 @@
         },
         "delete_access_code": {
             "name": "Delete access code",
-            "description": "Delete a specific access code from a Kwikset smart lock by its slot number.",
+            "description": "Submit an access-code delete request and wait up to 20 seconds for token-matched WebSocket confirmation. Metadata changes only on confirmed success, followed by discovery. An unconfirmed request may still have reached the lock; check discovery before retrying.",
             "fields": {
                 "device_id": {
                     "name": "Device",

@@ -773,7 +773,7 @@ class TestAccessCodeActions:
         api.device.get_device_history = AsyncMock(
             return_value={"data": [], "total": 0, "issues": []}
         )
-        api.device.delete_access_code = AsyncMock(return_value={"data": []})
+        api._request = AsyncMock(return_value={"data": []})
 
         coordinator = KwiksetDeviceDataUpdateCoordinator(
             hass=hass,
@@ -788,10 +788,9 @@ class TestAccessCodeActions:
 
         result = await coordinator.delete_access_code(slot=5)
 
-        api.device.delete_access_code.assert_called_once_with(
-            MOCK_DEVICE_ID,
-            5,
-        )
+        api._request.assert_awaited_once()
+        assert api._request.call_args.args[0] == "delete"
+        api.device.get_access_codes.assert_not_called()
         assert result == {"data": []}
 
     async def test_delete_all_access_codes(
@@ -865,12 +864,12 @@ class TestAccessCodeActions:
                 schedule=schedule,
             )
 
-    async def test_create_access_code_request_error_retries(
+    async def test_create_access_code_does_not_retry_ambiguous_failure(
         self,
         hass: HomeAssistant,
         mock_config_entry: MagicMock,
     ) -> None:
-        """Test retry logic in create_access_code."""
+        """Do not resubmit a write after an ambiguous network failure."""
         from aiokwikset import AccessCodeSchedule
         from aiokwikset import ScheduleType
 
@@ -901,17 +900,11 @@ class TestAccessCodeActions:
 
         schedule = AccessCodeSchedule(schedule_type=ScheduleType.ALL_DAY)
 
-        with patch(
-            "custom_components.kwikset.device.asyncio.sleep", new_callable=AsyncMock
-        ):
-            result = await coordinator.create_access_code(
-                code="1234",
-                name="Guest",
-                schedule=schedule,
+        with pytest.raises(HomeAssistantError):
+            await coordinator.create_access_code(
+                code="1234", name="Guest", schedule=schedule
             )
-
-        assert result.token == "mock_token_abc123"
-        assert api.device.create_access_code.call_count == 3
+        assert api.device.create_access_code.call_count == 1
 
 
 # =============================================================================

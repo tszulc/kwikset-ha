@@ -832,6 +832,37 @@ Investigation notes and the preserved static route catalog are available in
 [Weiser API investigation](docs/weiser-api-investigation.md). All diagnostic
 actions remain available for further debugging.
 
+### Access-code programming confirmation
+
+`create_access_code`, `edit_access_code`, and `delete_access_code` attach a listener
+before submitting the request and wait up to 20 seconds after the HTTP ACK for a
+WebSocket reply with the same operation token. An active WebSocket connection is
+required. Only an explicit boolean sync-success flag confirms the outcome;
+unsupported command payloads can still be confirmed by token and sync flag.
+Normal logs and action responses do not include raw programming frames or PINs.
+
+Responses include `token`, `slot`, `status`, and `confirmation_command` (numeric
+command when available). Status is `confirmed`, `failed`, `unconfirmed` (timeout),
+or `missing_token`. Metadata changes only on confirmed success. A confirmation
+failure or timeout preserves existing metadata. An unconfirmed request may still
+have reached the lock: use discovery/the app before retrying. The integration
+does not automatically resubmit create/edit/delete on a request failure.
+
+Confirmed actions refresh discovery and return a separate `discovery_status` of
+`completed`, `unconfirmed`, or `failed`. A discovery problem does not turn a
+confirmed programming operation into a failure or resubmit it. Create returns an
+assigned slot only when the reply can be decoded; otherwise slot 0 remains an
+unresolved assignment, and no new HA programming record is saved against a
+guessed slot. Discovered names/counts still update. Existing unassigned slot-0
+metadata is never attached to a later code without a correlated assignment.
+
+Delete uses the library's message encoder and authenticated request helper,
+bypassing its list-based pre-check because the list GET returns 403 on the tested
+lock. The cloud still validates single-slot deletion; bulk deletion stays blocked.
+`get_access_code_status` remains an unchanged raw diagnostic action. It returned
+HTTP 400 in the reported create/edit tests, so programming confirmation does not
+depend on that unverified endpoint or assume that the HTTP ACK is success.
+
 ### Debug Logging
 
 Enable debug logging to troubleshoot issues:

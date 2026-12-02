@@ -156,7 +156,7 @@ async def test_failed_delete_preserves_discovered_slot(
     device_id, coordinator = await _setup_entry_with_device(hass, mock_api)
     coordinator.async_capture_access_code_reply = AsyncMock(return_value=_capture(4))
     await coordinator.async_discover_access_codes(4, 4, wait_seconds=1)
-    mock_api.device.delete_access_code.side_effect = ValueError("Cloud failure")
+    mock_api._request.side_effect = ValueError("Cloud failure")
     with pytest.raises(HomeAssistantError):
         await hass.services.async_call(
             DOMAIN,
