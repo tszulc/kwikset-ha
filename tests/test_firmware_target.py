@@ -32,6 +32,7 @@ from .conftest import MOCK_DEVICE_INFO
 )
 @pytest.mark.usefixtures("socket_enabled")
 async def test_availability_version_sources(
+    *,
     hass,
     mock_config_entry,
     aiohttp_server,
