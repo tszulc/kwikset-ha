@@ -117,3 +117,15 @@ steps are separate from installing or merging the integration.
   735 tests and 14 warnings; Mypy passed for the changed source modules.
 - Verified action handlers, schemas, and constants match the base branch.
   Phone certificates, VPN tunnels, and debugging authorizations were not changed.
+
+## Follow-up cleanup (2026-12-02)
+
+- Removed 25 reviewed temporary paths: investigation test/lint logs, a backup
+  checkout, and the disposable test virtual environment. APK/Android inspection
+  tools had already been removed and the temporary ADB server stopped.
+- Removed the local branches for merged PRs #12–#14. Remote branches, user-provided
+  attachments, diagnostic actions, and regression tests remain untouched.
+- Retained opt-in raw payload logging and its enable/disable documentation.
+  No live HA logging settings or phone settings were changed by this cleanup.
+- The last full automated run passed 759 tests with 14 warnings. This follow-up
+  changes documentation only; tests were not rerun after removing the environment.
