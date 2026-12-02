@@ -1346,6 +1346,50 @@ CLOUD_DIAGNOSTIC_QUERIES = [
 ]
 
 
+@pytest.mark.parametrize(
+    ("user_info", "expected_brand"),
+    [
+        ({"brandname": "Weiser"}, "Weiser"),
+        ({"brandname": "weiser"}, "Weiser"),
+        ({"brandname": "Kwikset"}, "Kwikset"),
+        ({}, "Kwikset"),
+        (None, "Kwikset"),
+    ],
+)
+async def test_home_feature_support_app_headers(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    user_info: dict | None,
+    expected_brand: str,
+) -> None:
+    """Use the account brand and APK-verified metadata for feature support."""
+    _, coordinator = await _setup_entry_with_device(hass, mock_api)
+    mock_api.user.get_info = AsyncMock(return_value=user_info)
+    response = {"data": [{"supported": True}], "total": 1}
+    mock_api._request = AsyncMock(return_value=response)
+
+    result = await hass.services.async_call(
+        DOMAIN,
+        "get_home_feature_support",
+        {"config_entry_id": coordinator.config_entry.entry_id},
+        blocking=True,
+        return_response=True,
+    )
+
+    assert result == response
+    mock_api.user.get_info.assert_awaited_once_with()
+    mock_api._request.assert_awaited_once_with(
+        "get",
+        "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/"
+        "homes/home_001/feature-flags/support-check",
+        headers={
+            "x-app-ver": "2.12.0",
+            "x-platform": "android",
+            "x-app-name": expected_brand,
+        },
+    )
+
+
 @pytest.mark.parametrize(("service", "path", "target_field"), CLOUD_DIAGNOSTIC_QUERIES)
 class TestCloudDiagnostics:
     """Cloud diagnostics preserve vendor responses and local state."""
@@ -1385,9 +1429,21 @@ class TestCloudDiagnostics:
         )
 
         assert result == response
+        expected_kwargs = (
+            {
+                "headers": {
+                    "x-app-ver": "2.12.0",
+                    "x-platform": "android",
+                    "x-app-name": "Kwikset",
+                }
+            }
+            if service == "get_home_feature_support"
+            else {}
+        )
         mock_api._request.assert_awaited_once_with(
             "get",
             "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/" + path,
+            **expected_kwargs,
         )
         assert coordinator.data == original_data
         assert coordinator.access_codes == original_codes
