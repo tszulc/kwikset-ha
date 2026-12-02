@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import datetime
 from copy import deepcopy
+from unittest.mock import ANY
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 from unittest.mock import patch
@@ -1423,7 +1424,9 @@ async def test_cloud_diagnostic_endpoint_selection(
         else "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1"
     )
     headers = {"x-app-ver": "2.12.0", "x-platform": "android", "x-fw-ver": "1.2.3"}
-    mock_api._request.assert_awaited_once_with("get", f"{base}/{path}", headers=headers)
+    mock_api._request.assert_awaited_once_with(
+        "get", f"{base}/{path}", headers=headers, raise_for_status=ANY
+    )
     if use_app_endpoint:
         mock_api._request.reset_mock()
         await hass.services.async_call(
@@ -1437,6 +1440,7 @@ async def test_cloud_diagnostic_endpoint_selection(
             "get",
             f"https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/{path}",
             headers=headers,
+            raise_for_status=ANY,
         )
 
 
@@ -1498,6 +1502,8 @@ class TestCloudDiagnostics:
                     "x-fw-ver": "1.2.3",
                 }
             }
+        if service in {"get_firmware_info", "get_product_info"}:
+            expected_kwargs["raise_for_status"] = ANY
         mock_api._request.assert_awaited_once_with(
             "get",
             "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/" + path,

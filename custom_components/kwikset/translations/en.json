@@ -744,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -763,6 +766,9 @@
         "binary_sensor": {
             "door_position": {
                 "name": "Door position"
+            },
+            "firmware_update_available": {
+                "name": "Firmware update available"
             }
         }
     },

@@ -43,6 +43,9 @@
             },
             "home_user_count": {
                 "default": "mdi:account-group"
+            },
+            "sku": {
+                "default": "mdi:barcode"
             }
         },
         "switch": {

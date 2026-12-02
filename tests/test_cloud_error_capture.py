@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable
 from collections.abc import Callable
+from unittest.mock import ANY
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
 
@@ -15,6 +16,7 @@ from aiohttp import web
 from aiohttp.resolver import ThreadedResolver
 from aiohttp.test_utils import TestServer
 from aiokwikset import API
+from aiokwikset.errors import RequestError
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
@@ -89,6 +91,7 @@ async def test_cloud_diagnostic_header_values(
         "get",
         "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/devices_v2/test-lock/firmware",
         headers={"x-app-ver": "2.12.0", "x-platform": "android", **expected},
+        raise_for_status=ANY,
     )
 
 
@@ -102,7 +105,8 @@ async def test_cloud_diagnostic_header_values(
 @pytest.mark.parametrize("raw_level", [logging.NOTSET, logging.DEBUG, logging.WARNING])
 @pytest.mark.parametrize("use_app_endpoint", [False, True])
 @pytest.mark.parametrize(
-    ("status", "response_kind"), [(200, "json"), (400, "json"), (400, "text")]
+    ("status", "response_kind"),
+    [(200, "json"), (400, "json"), (400, "text"), (500, "json")],
 )
 @pytest.mark.usefixtures("socket_enabled")
 async def test_cloud_error_capture(
@@ -123,7 +127,11 @@ async def test_cloud_error_capture(
     tokens = ("synthetic-id-token", "synthetic-access-token", "synthetic-refresh-token")
     response = {"message": "Missing x-fw-ver", "echo": " ".join(tokens)}
 
+    request_count = 0
+
     async def respond(request: web.Request) -> web.Response:
+        nonlocal request_count
+        request_count += 1
         assert request.method == "GET"
         assert not await request.read()
         assert request.headers["Authorization"] == f"Bearer {tokens[0]}"
@@ -183,23 +191,23 @@ async def test_cloud_error_capture(
             "firmwarebundleversion": "04.01.94.12",
             "bleadvertisement": "8",
         }
-        if status == 400:
-            with pytest.raises(HomeAssistantError) as exc_info:
+        if status >= 400:
+            with pytest.raises((HomeAssistantError, RequestError)) as exc_info:
                 await getattr(coordinator, method)(use_app_endpoint=use_app_endpoint)
-            if response_kind == "json":
-                assert _access_code_query_error_detail(exc_info.value) == "HTTP 400"
+            assert _access_code_query_error_detail(exc_info.value) == f"HTTP {status}"
         else:
             assert (
                 await getattr(coordinator, method)(use_app_endpoint=use_app_endpoint)
                 == response
             )
 
-    should_capture = status == 400 and raw_level == logging.DEBUG
+    assert request_count == (3 if status == 500 else 1)
+    should_capture = status >= 400 and raw_level == logging.DEBUG
     assert ("Missing x-fw-ver" in caplog.text) == should_capture
     assert ("SENSITIVE cloud diagnostic error" in caplog.text) == should_capture
     if should_capture:
         assert "<REDACTED>" in caplog.text
-        assert "HTTP 400" in caplog.text
+        assert f"HTTP {status}" in caplog.text
         assert "on 127.0.0.1" in caplog.text
         if response_kind == "text":
             assert "[truncated]" in caplog.text
