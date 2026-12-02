@@ -43,7 +43,12 @@ async def door_coordinator(
     """Create a coordinator using the confirmed door-position response shape."""
     mock_api.device.get_device_info.return_value = dict(DOOR_INFO)
     coordinator = KwiksetDeviceDataUpdateCoordinator(
-        hass, mock_api, MOCK_DEVICE_ID, MOCK_DEVICE_NAME, 30, mock_config_entry
+        hass,
+        mock_api,
+        MOCK_DEVICE_ID,
+        MOCK_DEVICE_NAME,
+        30,
+        config_entry=mock_config_entry,
     )
     await coordinator.async_config_entry_first_refresh()
     return coordinator
