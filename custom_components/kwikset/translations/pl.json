@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Pobierz potwierdzenie stanu urządzenia",
+            "description": "Odpytaj chmurę o potwierdzenie stanu urządzenia bez zmiany ustawień zamka ani stanu HA. Zwraca surową odpowiedź.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Pobierz informacje o oprogramowaniu układowym",
+            "description": "Odpytaj chmurę o informacje o oprogramowaniu układowym bez zmiany ustawień zamka ani stanu HA. Zwraca surową odpowiedź.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Użyj punktu końcowego aplikacji",
+                    "description": "Użyj hosta API aplikacji mobilnej zamiast domyślnego hosta API tylko dla tego żądania. Domyślnie wyłączone."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Pobierz stan aktualizacji oprogramowania układowego",
+            "description": "Odpytaj chmurę o stan aktualizacji oprogramowania układowego bez zmiany ustawień zamka ani stanu HA. Zwraca surową odpowiedź.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Pobierz ustawienia automatycznych aktualizacji",
+            "description": "Odpytaj chmurę o ustawienia automatycznych aktualizacji bez zmiany ustawień zamka ani stanu HA. Zwraca surową odpowiedź.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Pobierz informacje o produkcie/SKU",
+            "description": "Odpytaj chmurę o informacje o produkcie/SKU bez zmiany ustawień zamka ani stanu HA. Zwraca surową odpowiedź.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Użyj punktu końcowego aplikacji",
+                    "description": "Użyj hosta API aplikacji mobilnej zamiast domyślnego hosta API tylko dla tego żądania. Domyślnie wyłączone."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Pobierz obsługiwane funkcje domu/urządzenia",
+            "description": "Odpytaj chmurę o obsługiwane funkcje domu/urządzenia bez zmiany ustawień zamka ani stanu HA. Zwraca surową odpowiedź.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Wpis konfiguracji",
+                    "description": "Wpis integracji Kwikset dla domu."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "Pobierz CRC miejsca kodu dostępu",
+            "description": "Odpytaj wybrany indeks CRC kodu dostępu. Domyślnie zwraca surowy JSON z chmury; opcjonalnie czeka na pasującą odpowiedź WebSocket. Nie interpretuje zajętości ani nie zmienia zapisanych kodów.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "index": {
+                    "name": "Indeks",
+                    "description": "Liczbowy indeks punktu końcowego (0-255). Integracja formatuje URL zgodnie z wymaganiami aplikacji. Prawidłowe indeksy miejsc/bloków zależą od zamka."
+                },
+                "wait_for_update": {
+                    "name": "Czekaj na odpowiedź",
+                    "description": "Przechwyć odpowiedź WebSocket pasującą do tokenu żądania. Zwraca wynik przechwycenia zawierający potwierdzenie i surową odpowiedź."
+                },
+                "timeout": {
+                    "name": "Limit czasu odpowiedzi",
+                    "description": "Czas oczekiwania w sekundach po potwierdzeniu HTTP (1–30; domyślnie 20). Używany tylko po włączeniu opcji „Czekaj na odpowiedź”."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "Pobierz CRC bloku 8 kodów dostępu",
+            "description": "Odpytaj wybrany indeks CRC kodu dostępu. Domyślnie zwraca surowy JSON z chmury; opcjonalnie czeka na pasującą odpowiedź WebSocket. Nie interpretuje zajętości ani nie zmienia zapisanych kodów.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "index": {
+                    "name": "Indeks",
+                    "description": "Liczbowy indeks punktu końcowego (0-255). Integracja formatuje URL zgodnie z wymaganiami aplikacji. Prawidłowe indeksy miejsc/bloków zależą od zamka."
+                },
+                "wait_for_update": {
+                    "name": "Czekaj na odpowiedź",
+                    "description": "Przechwyć odpowiedź WebSocket pasującą do tokenu żądania. Zwraca wynik przechwycenia zawierający potwierdzenie i surową odpowiedź."
+                },
+                "timeout": {
+                    "name": "Limit czasu odpowiedzi",
+                    "description": "Czas oczekiwania w sekundach po potwierdzeniu HTTP (1–30; domyślnie 20). Używany tylko po włączeniu opcji „Czekaj na odpowiedź”."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "Pobierz CRC bloku 64 kodów dostępu",
+            "description": "Odpytaj wybrany indeks CRC kodu dostępu. Domyślnie zwraca surowy JSON z chmury; opcjonalnie czeka na pasującą odpowiedź WebSocket. Nie interpretuje zajętości ani nie zmienia zapisanych kodów.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "index": {
+                    "name": "Indeks",
+                    "description": "Liczbowy indeks punktu końcowego (0-255). Integracja formatuje URL zgodnie z wymaganiami aplikacji. Prawidłowe indeksy miejsc/bloków zależą od zamka."
+                },
+                "wait_for_update": {
+                    "name": "Czekaj na odpowiedź",
+                    "description": "Przechwyć odpowiedź WebSocket pasującą do tokenu żądania. Zwraca wynik przechwycenia zawierający potwierdzenie i surową odpowiedź."
+                },
+                "timeout": {
+                    "name": "Limit czasu odpowiedzi",
+                    "description": "Czas oczekiwania w sekundach po potwierdzeniu HTTP (1–30; domyślnie 20). Używany tylko po włączeniu opcji „Czekaj na odpowiedź”."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "Pobierz CRC zdalnych kodów dostępu",
+            "description": "Odpytaj o ogólną sumę kontrolną zdalnych kodów dostępu bez zmiany zamka ani danych śledzenia HA. Zwraca surową odpowiedź z chmury, a nie liczbę kodów.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Pobierz kody dostępu z chmury",
+            "description": "Odpytaj o kody dostępu bezpośrednio w chmurze Kwikset bez zmiany danych śledzenia HA. Odpowiedź może zawierać kody PIN i dane osobowe.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Pobierz stan synchronizacji kodów dostępu",
+            "description": "Odpytaj chmurę o stan synchronizacji żądania utworzenia lub edycji kodu dostępu bez zmiany zamka ani danych śledzenia HA.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "token": {
+                    "name": "Token operacji",
+                    "description": "Token zwrócony przez akcję tworzenia lub edycji kodu dostępu."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Wykryj kody dostępu",
+            "description": "Wykryj zajęte miejsca i zaktualizuj czujnik oparty na wykrywaniu. Niedostępne miejsca są pomijane w zaobserwowanej liczbie bez usuwania zapisanych metadanych programowania. Nieznane odpowiedzi zachowują poprzednie obserwacje.",
+            "fields": {
+                "device_id": {
+                    "name": "Urządzenie",
+                    "description": "Zamek Kwikset."
+                },
+                "start_index": {
+                    "name": "Pierwsze miejsce",
+                    "description": "Pierwszy indeks do odpytania (0–255; domyślnie 0)."
+                },
+                "end_index": {
+                    "name": "Ostatnie miejsce",
+                    "description": "Ostatni indeks, włącznie (0–255; domyślnie 7). Najwyżej 16 miejsc na wywołanie."
+                },
+                "timeout": {
+                    "name": "Limit czasu odpowiedzi",
+                    "description": "Czas oczekiwania w sekundach na miejsce po jego potwierdzeniu HTTP (1–30; domyślnie 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Położenie drzwi"
+            },
+            "firmware_update_available": {
+                "name": "Dostępna aktualizacja oprogramowania układowego"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Nie udało się pobrać potwierdzenia stanu urządzenia ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Nie udało się pobrać informacji o oprogramowaniu układowym ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Nie udało się pobrać stanu aktualizacji oprogramowania układowego ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Nie udało się pobrać ustawień automatycznych aktualizacji ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Nie udało się pobrać informacji o produkcie/SKU ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Nie udało się pobrać obsługiwanych funkcji domu/urządzenia ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "Nie udało się pobrać CRC miejsca kodu dostępu ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "Nie udało się pobrać CRC bloku 8 kodów dostępu ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "Nie udało się pobrać CRC bloku 64 kodów dostępu ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "Nie udało się pobrać CRC zdalnych kodów dostępu ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Nie udało się pobrać kodów dostępu z chmury ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Nie udało się pobrać stanu synchronizacji kodów dostępu ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Nie udało się wykryć kodów dostępu ({error_detail})."
         }
     },
     "issues": {

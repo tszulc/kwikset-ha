@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Gerätestatusnachweis abrufen",
+            "description": "Gerätestatusnachweis aus der Cloud abfragen, ohne Schlosseinstellungen oder HA-Zustand zu ändern. Gibt die Rohantwort zurück.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Firmwareinformationen abrufen",
+            "description": "Firmwareinformationen aus der Cloud abfragen, ohne Schlosseinstellungen oder HA-Zustand zu ändern. Gibt die Rohantwort zurück.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "use_app_endpoint": {
+                    "name": "App-Endpunkt verwenden",
+                    "description": "Nur für diese Anfrage den API-Host der mobilen App statt des Standard-API-Hosts verwenden. Standardmäßig deaktiviert."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Firmwareaktualisierungsstatus abrufen",
+            "description": "Firmwareaktualisierungsstatus aus der Cloud abfragen, ohne Schlosseinstellungen oder HA-Zustand zu ändern. Gibt die Rohantwort zurück.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Einstellungen für automatische Updates abrufen",
+            "description": "Einstellungen für automatische Updates aus der Cloud abfragen, ohne Schlosseinstellungen oder HA-Zustand zu ändern. Gibt die Rohantwort zurück.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Produkt-/SKU-Informationen abrufen",
+            "description": "Produkt-/SKU-Informationen aus der Cloud abfragen, ohne Schlosseinstellungen oder HA-Zustand zu ändern. Gibt die Rohantwort zurück.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "use_app_endpoint": {
+                    "name": "App-Endpunkt verwenden",
+                    "description": "Nur für diese Anfrage den API-Host der mobilen App statt des Standard-API-Hosts verwenden. Standardmäßig deaktiviert."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Unterstützte Haus-/Gerätefunktionen abrufen",
+            "description": "Unterstützte Haus-/Gerätefunktionen aus der Cloud abfragen, ohne Schlosseinstellungen oder HA-Zustand zu ändern. Gibt die Rohantwort zurück.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Konfigurationseintrag",
+                    "description": "Der Kwikset-Integrationseintrag für das Haus."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "CRC eines Zugangscode-Speicherplatzes abrufen",
+            "description": "Ausgewählten Zugangscode-CRC-Index abfragen. Gibt standardmäßig Cloud-Rohdaten als JSON zurück; optional auf die passende WebSocket-Antwort warten. Ermittelt keine Belegung und ändert keine gespeicherten Codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numerischer Endpunktindex (0-255). Die Integration formatiert die URL gemäß den App-Anforderungen. Gültige Speicherplatz-/Blockindizes hängen vom Schloss ab."
+                },
+                "wait_for_update": {
+                    "name": "Auf Antwort warten",
+                    "description": "WebSocket-Antwort mit passendem Anfragetoken erfassen. Gibt das Erfassungsergebnis mit Bestätigung und Rohantwort zurück."
+                },
+                "timeout": {
+                    "name": "Antwortzeitlimit",
+                    "description": "Wartezeit in Sekunden nach der HTTP-Bestätigung (1–30; Standard 20). Nur verwendet, wenn „Auf Antwort warten“ aktiviert ist."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "CRC eines 8er-Zugangscodeblocks abrufen",
+            "description": "Ausgewählten Zugangscode-CRC-Index abfragen. Gibt standardmäßig Cloud-Rohdaten als JSON zurück; optional auf die passende WebSocket-Antwort warten. Ermittelt keine Belegung und ändert keine gespeicherten Codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numerischer Endpunktindex (0-255). Die Integration formatiert die URL gemäß den App-Anforderungen. Gültige Speicherplatz-/Blockindizes hängen vom Schloss ab."
+                },
+                "wait_for_update": {
+                    "name": "Auf Antwort warten",
+                    "description": "WebSocket-Antwort mit passendem Anfragetoken erfassen. Gibt das Erfassungsergebnis mit Bestätigung und Rohantwort zurück."
+                },
+                "timeout": {
+                    "name": "Antwortzeitlimit",
+                    "description": "Wartezeit in Sekunden nach der HTTP-Bestätigung (1–30; Standard 20). Nur verwendet, wenn „Auf Antwort warten“ aktiviert ist."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "CRC eines 64er-Zugangscodeblocks abrufen",
+            "description": "Ausgewählten Zugangscode-CRC-Index abfragen. Gibt standardmäßig Cloud-Rohdaten als JSON zurück; optional auf die passende WebSocket-Antwort warten. Ermittelt keine Belegung und ändert keine gespeicherten Codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numerischer Endpunktindex (0-255). Die Integration formatiert die URL gemäß den App-Anforderungen. Gültige Speicherplatz-/Blockindizes hängen vom Schloss ab."
+                },
+                "wait_for_update": {
+                    "name": "Auf Antwort warten",
+                    "description": "WebSocket-Antwort mit passendem Anfragetoken erfassen. Gibt das Erfassungsergebnis mit Bestätigung und Rohantwort zurück."
+                },
+                "timeout": {
+                    "name": "Antwortzeitlimit",
+                    "description": "Wartezeit in Sekunden nach der HTTP-Bestätigung (1–30; Standard 20). Nur verwendet, wenn „Auf Antwort warten“ aktiviert ist."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "CRC der entfernten Zugangscodes abrufen",
+            "description": "Gesamtprüfsumme der entfernten Zugangscodes abfragen, ohne Schloss oder HA-Verfolgungsdaten zu ändern. Gibt die Cloud-Rohantwort zurück, nicht die Codeanzahl.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Cloud-Zugangscodes abrufen",
+            "description": "Zugangscodes direkt aus der Kwikset-Cloud abfragen, ohne HA-Verfolgungsdaten zu ändern. Die Antwort kann PINs und personenbezogene Daten enthalten.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Synchronisierungsstatus der Zugangscodes abrufen",
+            "description": "Cloud-Synchronisierungsstatus einer Anfrage zum Erstellen oder Bearbeiten eines Zugangscodes abfragen, ohne Schloss oder HA-Verfolgungsdaten zu ändern.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "token": {
+                    "name": "Vorgangstoken",
+                    "description": "Das Token, das von der Aktion zum Erstellen oder Bearbeiten eines Zugangscodes zurückgegeben wurde."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Zugangscodes erkennen",
+            "description": "Belegte Speicherplätze erkennen und den darauf basierenden Sensor aktualisieren. Nicht verfügbare Speicherplätze werden nicht mitgezählt; gespeicherte Programmiermetadaten bleiben erhalten. Unbekannte Antworten erhalten bisherige Beobachtungen.",
+            "fields": {
+                "device_id": {
+                    "name": "Gerät",
+                    "description": "Das Kwikset-Schloss."
+                },
+                "start_index": {
+                    "name": "Erster Speicherplatz",
+                    "description": "Erster abzufragender Index (0–255; Standard 0)."
+                },
+                "end_index": {
+                    "name": "Letzter Speicherplatz",
+                    "description": "Letzter Index, einschließlich (0–255; Standard 7). Höchstens 16 Speicherplätze pro Aufruf."
+                },
+                "timeout": {
+                    "name": "Antwortzeitlimit",
+                    "description": "Wartezeit in Sekunden pro Speicherplatz nach dessen HTTP-Bestätigung (1–30; Standard 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Türposition"
+            },
+            "firmware_update_available": {
+                "name": "Firmwareaktualisierung verfügbar"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Abfrage des Gerätestatusnachweises fehlgeschlagen ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Abfrage der Firmwareinformationen fehlgeschlagen ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Abfrage des Firmwareaktualisierungsstatus fehlgeschlagen ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Abfrage der Einstellungen für automatische Updates fehlgeschlagen ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Abfrage der Produkt-/SKU-Informationen fehlgeschlagen ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Abfrage der unterstützten Haus-/Gerätefunktionen fehlgeschlagen ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "CRC-Abfrage des Zugangscode-Speicherplatzes fehlgeschlagen ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "CRC-Abfrage des 8er-Zugangscodeblocks fehlgeschlagen ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "CRC-Abfrage des 64er-Zugangscodeblocks fehlgeschlagen ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "CRC-Abfrage der entfernten Zugangscodes fehlgeschlagen ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Abfrage der Cloud-Zugangscodes fehlgeschlagen ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Abfrage des Zugangscode-Synchronisierungsstatus fehlgeschlagen ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Erkennung der Zugangscodes fehlgeschlagen ({error_detail})."
         }
     },
     "issues": {

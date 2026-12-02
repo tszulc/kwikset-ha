@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Hämta enhetens statusbevis",
+            "description": "Fråga efter enhetens statusbevis från molnet utan att ändra låsinställningar eller HA-tillstånd. Returnerar det obearbetade svaret.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Hämta information om inbyggd programvara",
+            "description": "Fråga efter information om inbyggd programvara från molnet utan att ändra låsinställningar eller HA-tillstånd. Returnerar det obearbetade svaret.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "use_app_endpoint": {
+                    "name": "Använd appens slutpunkt",
+                    "description": "Använd mobilappens API-värd i stället för den förvalda API-värden endast för denna begäran. Inaktiverat som standard."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Hämta uppdateringsstatus för inbyggd programvara",
+            "description": "Fråga efter uppdateringsstatus för inbyggd programvara från molnet utan att ändra låsinställningar eller HA-tillstånd. Returnerar det obearbetade svaret.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Hämta inställningar för automatiska uppdateringar",
+            "description": "Fråga efter inställningar för automatiska uppdateringar från molnet utan att ändra låsinställningar eller HA-tillstånd. Returnerar det obearbetade svaret.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Hämta produkt-/SKU-information",
+            "description": "Fråga efter produkt-/SKU-information från molnet utan att ändra låsinställningar eller HA-tillstånd. Returnerar det obearbetade svaret.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "use_app_endpoint": {
+                    "name": "Använd appens slutpunkt",
+                    "description": "Använd mobilappens API-värd i stället för den förvalda API-värden endast för denna begäran. Inaktiverat som standard."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Hämta funktioner som stöds av hemmet/enheten",
+            "description": "Fråga efter funktioner som stöds av hemmet/enheten från molnet utan att ändra låsinställningar eller HA-tillstånd. Returnerar det obearbetade svaret.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Konfigurationspost",
+                    "description": "Kwikset-integrationsposten för hemmet."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "Hämta CRC för en åtkomstkodsplats",
+            "description": "Fråga efter det valda CRC-indexet för åtkomstkoder. Returnerar som standard obearbetad JSON från molnet; kan vänta på motsvarande WebSocket-svar. Tolkar inte beläggning och ändrar inte sparade koder.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numeriskt slutpunktsindex (0-255). Integrationen formaterar URL:en enligt appens krav. Giltiga plats-/blockindex beror på låset."
+                },
+                "wait_for_update": {
+                    "name": "Vänta på svar",
+                    "description": "Fånga WebSocket-svaret som matchar begärans token. Returnerar fångstresultatet med bekräftelse och obearbetat svar."
+                },
+                "timeout": {
+                    "name": "Tidsgräns för svar",
+                    "description": "Väntetid i sekunder efter HTTP-bekräftelsen (1–30; standard 20). Används endast när ”Vänta på svar” är aktiverat."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "Hämta CRC för ett block med 8 åtkomstkoder",
+            "description": "Fråga efter det valda CRC-indexet för åtkomstkoder. Returnerar som standard obearbetad JSON från molnet; kan vänta på motsvarande WebSocket-svar. Tolkar inte beläggning och ändrar inte sparade koder.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numeriskt slutpunktsindex (0-255). Integrationen formaterar URL:en enligt appens krav. Giltiga plats-/blockindex beror på låset."
+                },
+                "wait_for_update": {
+                    "name": "Vänta på svar",
+                    "description": "Fånga WebSocket-svaret som matchar begärans token. Returnerar fångstresultatet med bekräftelse och obearbetat svar."
+                },
+                "timeout": {
+                    "name": "Tidsgräns för svar",
+                    "description": "Väntetid i sekunder efter HTTP-bekräftelsen (1–30; standard 20). Används endast när ”Vänta på svar” är aktiverat."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "Hämta CRC för ett block med 64 åtkomstkoder",
+            "description": "Fråga efter det valda CRC-indexet för åtkomstkoder. Returnerar som standard obearbetad JSON från molnet; kan vänta på motsvarande WebSocket-svar. Tolkar inte beläggning och ändrar inte sparade koder.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numeriskt slutpunktsindex (0-255). Integrationen formaterar URL:en enligt appens krav. Giltiga plats-/blockindex beror på låset."
+                },
+                "wait_for_update": {
+                    "name": "Vänta på svar",
+                    "description": "Fånga WebSocket-svaret som matchar begärans token. Returnerar fångstresultatet med bekräftelse och obearbetat svar."
+                },
+                "timeout": {
+                    "name": "Tidsgräns för svar",
+                    "description": "Väntetid i sekunder efter HTTP-bekräftelsen (1–30; standard 20). Används endast när ”Vänta på svar” är aktiverat."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "Hämta CRC för fjärråtkomstkoder",
+            "description": "Fråga efter den totala kontrollsumman för fjärråtkomstkoder utan att ändra låset eller HA:s spårningsdata. Returnerar det obearbetade molnsvaret, inte antalet koder.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Hämta åtkomstkoder från molnet",
+            "description": "Fråga efter åtkomstkoder direkt från Kwikset-molnet utan att ändra HA:s spårningsdata. Svaret kan innehålla PIN-koder och personuppgifter.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Hämta synkroniseringsstatus för åtkomstkoder",
+            "description": "Fråga efter molnets synkroniseringsstatus för en begäran att skapa eller redigera en åtkomstkod utan att ändra låset eller HA:s spårningsdata.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "token": {
+                    "name": "Åtgärdstoken",
+                    "description": "Token som returneras av åtgärden för att skapa eller redigera en åtkomstkod."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Upptäck åtkomstkoder",
+            "description": "Upptäck upptagna platser och uppdatera sensorn som bygger på upptäckten. Otillgängliga platser utesluts från det observerade antalet utan att sparade programmeringsmetadata tas bort. Okända svar bevarar tidigare observationer.",
+            "fields": {
+                "device_id": {
+                    "name": "Enhet",
+                    "description": "Kwikset-låset."
+                },
+                "start_index": {
+                    "name": "Första plats",
+                    "description": "Första index att fråga efter (0–255; standard 0)."
+                },
+                "end_index": {
+                    "name": "Sista plats",
+                    "description": "Sista index, inklusive (0–255; standard 7). Högst 16 platser per anrop."
+                },
+                "timeout": {
+                    "name": "Tidsgräns för svar",
+                    "description": "Väntetid i sekunder per plats efter dess HTTP-bekräftelse (1–30; standard 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Dörrposition"
+            },
+            "firmware_update_available": {
+                "name": "Uppdatering av inbyggd programvara tillgänglig"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Frågan om enhetens statusbevis misslyckades ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Frågan om information om inbyggd programvara misslyckades ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Frågan om uppdateringsstatus för inbyggd programvara misslyckades ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Frågan om inställningar för automatiska uppdateringar misslyckades ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Frågan om produkt-/SKU-information misslyckades ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Frågan om funktioner som stöds av hemmet/enheten misslyckades ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "CRC-frågan för åtkomstkodsplatsen misslyckades ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "CRC-frågan för blocket med 8 åtkomstkoder misslyckades ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "CRC-frågan för blocket med 64 åtkomstkoder misslyckades ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "CRC-frågan för fjärråtkomstkoder misslyckades ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Frågan om åtkomstkoder från molnet misslyckades ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Frågan om synkroniseringsstatus för åtkomstkoder misslyckades ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Upptäckten av åtkomstkoder misslyckades ({error_detail})."
         }
     },
     "issues": {

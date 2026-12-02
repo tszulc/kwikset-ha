@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Apparaatstatusbewijs ophalen",
+            "description": "Apparaatstatusbewijs uit de cloud opvragen zonder slotinstellingen of HA-status te wijzigen. Geeft het onbewerkte antwoord terug.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Firmware-informatie ophalen",
+            "description": "Firmware-informatie uit de cloud opvragen zonder slotinstellingen of HA-status te wijzigen. Geeft het onbewerkte antwoord terug.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "use_app_endpoint": {
+                    "name": "App-eindpunt gebruiken",
+                    "description": "Alleen voor dit verzoek de API-host van de mobiele app gebruiken in plaats van de standaard-API-host. Standaard uitgeschakeld."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Status van firmware-update ophalen",
+            "description": "Status van firmware-update uit de cloud opvragen zonder slotinstellingen of HA-status te wijzigen. Geeft het onbewerkte antwoord terug.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Instellingen voor automatische updates ophalen",
+            "description": "Instellingen voor automatische updates uit de cloud opvragen zonder slotinstellingen of HA-status te wijzigen. Geeft het onbewerkte antwoord terug.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Product-/SKU-informatie ophalen",
+            "description": "Product-/SKU-informatie uit de cloud opvragen zonder slotinstellingen of HA-status te wijzigen. Geeft het onbewerkte antwoord terug.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "use_app_endpoint": {
+                    "name": "App-eindpunt gebruiken",
+                    "description": "Alleen voor dit verzoek de API-host van de mobiele app gebruiken in plaats van de standaard-API-host. Standaard uitgeschakeld."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Ondersteunde woning-/apparaatfuncties ophalen",
+            "description": "Ondersteunde woning-/apparaatfuncties uit de cloud opvragen zonder slotinstellingen of HA-status te wijzigen. Geeft het onbewerkte antwoord terug.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Configuratie-item",
+                    "description": "Het Kwikset-integratie-item voor de woning."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "CRC van een toegangscodepositie ophalen",
+            "description": "De geselecteerde CRC-index voor toegangscodes opvragen. Geeft standaard onbewerkte cloud-JSON terug; optioneel wachten op het bijbehorende WebSocket-antwoord. Decodeert geen bezetting en wijzigt geen opgeslagen codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numerieke eindpuntindex (0-255). De integratie maakt de URL op volgens de vereisten van de app. Geldige positie-/blokindexen zijn afhankelijk van het slot."
+                },
+                "wait_for_update": {
+                    "name": "Wachten op antwoord",
+                    "description": "Het WebSocket-antwoord met het bijbehorende verzoektoken vastleggen. Geeft het vastleggingsresultaat met de bevestiging en het onbewerkte antwoord terug."
+                },
+                "timeout": {
+                    "name": "Antwoordtime-out",
+                    "description": "Wachttijd in seconden na de HTTP-bevestiging (1–30; standaard 20). Alleen gebruikt als ‘Wachten op antwoord’ is ingeschakeld."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "CRC van een blok van 8 toegangscodes ophalen",
+            "description": "De geselecteerde CRC-index voor toegangscodes opvragen. Geeft standaard onbewerkte cloud-JSON terug; optioneel wachten op het bijbehorende WebSocket-antwoord. Decodeert geen bezetting en wijzigt geen opgeslagen codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numerieke eindpuntindex (0-255). De integratie maakt de URL op volgens de vereisten van de app. Geldige positie-/blokindexen zijn afhankelijk van het slot."
+                },
+                "wait_for_update": {
+                    "name": "Wachten op antwoord",
+                    "description": "Het WebSocket-antwoord met het bijbehorende verzoektoken vastleggen. Geeft het vastleggingsresultaat met de bevestiging en het onbewerkte antwoord terug."
+                },
+                "timeout": {
+                    "name": "Antwoordtime-out",
+                    "description": "Wachttijd in seconden na de HTTP-bevestiging (1–30; standaard 20). Alleen gebruikt als ‘Wachten op antwoord’ is ingeschakeld."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "CRC van een blok van 64 toegangscodes ophalen",
+            "description": "De geselecteerde CRC-index voor toegangscodes opvragen. Geeft standaard onbewerkte cloud-JSON terug; optioneel wachten op het bijbehorende WebSocket-antwoord. Decodeert geen bezetting en wijzigt geen opgeslagen codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "index": {
+                    "name": "Index",
+                    "description": "Numerieke eindpuntindex (0-255). De integratie maakt de URL op volgens de vereisten van de app. Geldige positie-/blokindexen zijn afhankelijk van het slot."
+                },
+                "wait_for_update": {
+                    "name": "Wachten op antwoord",
+                    "description": "Het WebSocket-antwoord met het bijbehorende verzoektoken vastleggen. Geeft het vastleggingsresultaat met de bevestiging en het onbewerkte antwoord terug."
+                },
+                "timeout": {
+                    "name": "Antwoordtime-out",
+                    "description": "Wachttijd in seconden na de HTTP-bevestiging (1–30; standaard 20). Alleen gebruikt als ‘Wachten op antwoord’ is ingeschakeld."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "CRC van externe toegangscodes ophalen",
+            "description": "De totale controlesom van externe toegangscodes opvragen zonder het slot of de HA-registratiegegevens te wijzigen. Geeft het onbewerkte cloudantwoord terug, niet het aantal codes.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Toegangscodes uit de cloud ophalen",
+            "description": "Toegangscodes rechtstreeks uit de Kwikset-cloud opvragen zonder HA-registratiegegevens te wijzigen. Het antwoord kan pincodes en persoonsgegevens bevatten.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Synchronisatiestatus van toegangscodes ophalen",
+            "description": "De cloudsynchronisatiestatus van een verzoek om een toegangscode aan te maken of te bewerken opvragen zonder het slot of de HA-registratiegegevens te wijzigen.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "token": {
+                    "name": "Bewerkingstoken",
+                    "description": "Het token dat door de actie voor het aanmaken of bewerken van een toegangscode wordt teruggegeven."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Toegangscodes ontdekken",
+            "description": "Bezette posities ontdekken en de daarop gebaseerde sensor bijwerken. Niet-beschikbare posities worden niet meegeteld; opgeslagen programmeermetadata blijven behouden. Onbekende antwoorden behouden eerdere waarnemingen.",
+            "fields": {
+                "device_id": {
+                    "name": "Apparaat",
+                    "description": "Het Kwikset-slot."
+                },
+                "start_index": {
+                    "name": "Eerste positie",
+                    "description": "Eerste op te vragen index (0–255; standaard 0)."
+                },
+                "end_index": {
+                    "name": "Laatste positie",
+                    "description": "Laatste index, inclusief (0–255; standaard 7). Maximaal 16 posities per aanroep."
+                },
+                "timeout": {
+                    "name": "Antwoordtime-out",
+                    "description": "Wachttijd in seconden per positie na de bijbehorende HTTP-bevestiging (1–30; standaard 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Deurpositie"
+            },
+            "firmware_update_available": {
+                "name": "Firmware-update beschikbaar"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Opvragen van apparaatstatusbewijs mislukt ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Opvragen van firmware-informatie mislukt ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Opvragen van de status van de firmware-update mislukt ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Opvragen van instellingen voor automatische updates mislukt ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Opvragen van product-/SKU-informatie mislukt ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Opvragen van ondersteunde woning-/apparaatfuncties mislukt ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "Opvragen van CRC van toegangscodepositie mislukt ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "Opvragen van CRC van blok van 8 toegangscodes mislukt ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "Opvragen van CRC van blok van 64 toegangscodes mislukt ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "Opvragen van CRC van externe toegangscodes mislukt ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Opvragen van toegangscodes uit de cloud mislukt ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Opvragen van synchronisatiestatus van toegangscodes mislukt ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Ontdekken van toegangscodes mislukt ({error_detail})."
         }
     },
     "issues": {

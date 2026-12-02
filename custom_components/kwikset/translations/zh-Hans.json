@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "获取设备状态证明",
+            "description": "从云端查询设备状态证明，不更改门锁设置或 HA 状态。返回原始响应。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "获取固件信息",
+            "description": "从云端查询固件信息，不更改门锁设置或 HA 状态。返回原始响应。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "use_app_endpoint": {
+                    "name": "使用应用端点",
+                    "description": "仅对此请求使用移动应用的 API 主机，而非默认 API 主机。默认关闭。"
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "获取固件更新状态",
+            "description": "从云端查询固件更新状态，不更改门锁设置或 HA 状态。返回原始响应。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "获取自动更新设置",
+            "description": "从云端查询自动更新设置，不更改门锁设置或 HA 状态。返回原始响应。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "获取产品/SKU 信息",
+            "description": "从云端查询产品/SKU 信息，不更改门锁设置或 HA 状态。返回原始响应。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "use_app_endpoint": {
+                    "name": "使用应用端点",
+                    "description": "仅对此请求使用移动应用的 API 主机，而非默认 API 主机。默认关闭。"
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "获取家庭/设备支持的功能",
+            "description": "从云端查询家庭/设备支持的功能，不更改门锁设置或 HA 状态。返回原始响应。",
+            "fields": {
+                "config_entry_id": {
+                    "name": "配置条目",
+                    "description": "此家庭的 Kwikset 集成条目。"
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "获取访问代码槽位 CRC",
+            "description": "查询所选访问代码 CRC 索引。默认返回云端原始 JSON；可选择等待匹配的 WebSocket 响应。不解析占用情况，也不更改已保存的代码。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "index": {
+                    "name": "索引",
+                    "description": "端点的数字索引（0-255）。集成会按应用要求格式化 URL。有效的槽位/块索引取决于门锁。"
+                },
+                "wait_for_update": {
+                    "name": "等待响应",
+                    "description": "捕获与请求令牌匹配的 WebSocket 响应。返回包含确认响应和原始响应的捕获结果。"
+                },
+                "timeout": {
+                    "name": "响应超时",
+                    "description": "收到 HTTP 确认后的等待秒数（1–30，默认 20）。仅在启用“等待响应”时使用。"
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "获取 8 个访问代码组成的块的 CRC",
+            "description": "查询所选访问代码 CRC 索引。默认返回云端原始 JSON；可选择等待匹配的 WebSocket 响应。不解析占用情况，也不更改已保存的代码。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "index": {
+                    "name": "索引",
+                    "description": "端点的数字索引（0-255）。集成会按应用要求格式化 URL。有效的槽位/块索引取决于门锁。"
+                },
+                "wait_for_update": {
+                    "name": "等待响应",
+                    "description": "捕获与请求令牌匹配的 WebSocket 响应。返回包含确认响应和原始响应的捕获结果。"
+                },
+                "timeout": {
+                    "name": "响应超时",
+                    "description": "收到 HTTP 确认后的等待秒数（1–30，默认 20）。仅在启用“等待响应”时使用。"
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "获取 64 个访问代码组成的块的 CRC",
+            "description": "查询所选访问代码 CRC 索引。默认返回云端原始 JSON；可选择等待匹配的 WebSocket 响应。不解析占用情况，也不更改已保存的代码。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "index": {
+                    "name": "索引",
+                    "description": "端点的数字索引（0-255）。集成会按应用要求格式化 URL。有效的槽位/块索引取决于门锁。"
+                },
+                "wait_for_update": {
+                    "name": "等待响应",
+                    "description": "捕获与请求令牌匹配的 WebSocket 响应。返回包含确认响应和原始响应的捕获结果。"
+                },
+                "timeout": {
+                    "name": "响应超时",
+                    "description": "收到 HTTP 确认后的等待秒数（1–30，默认 20）。仅在启用“等待响应”时使用。"
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "获取远程访问代码 CRC",
+            "description": "查询远程访问代码的总校验和，不更改门锁或 HA 跟踪数据。返回云端原始响应，而非代码数量。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "获取云端访问代码",
+            "description": "直接从 Kwikset 云端查询访问代码，不更改 HA 跟踪数据。响应可能包含 PIN 码和个人信息。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "获取访问代码同步状态",
+            "description": "查询创建或编辑访问代码请求的云端同步状态，不更改门锁或 HA 跟踪数据。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "token": {
+                    "name": "操作令牌",
+                    "description": "创建或编辑访问代码操作返回的令牌。"
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "发现访问代码",
+            "description": "发现已占用的槽位并更新基于发现结果的传感器。不可用的槽位将从观测数量中排除，但不会删除已保存的编程元数据。未知响应会保留之前的观测结果。",
+            "fields": {
+                "device_id": {
+                    "name": "设备",
+                    "description": "Kwikset 门锁设备。"
+                },
+                "start_index": {
+                    "name": "首个槽位",
+                    "description": "要查询的首个索引（0–255，默认 0）。"
+                },
+                "end_index": {
+                    "name": "末尾槽位",
+                    "description": "最后一个索引，包含该索引（0–255，默认 7）。每次调用最多 16 个槽位。"
+                },
+                "timeout": {
+                    "name": "响应超时",
+                    "description": "每个槽位收到 HTTP 确认后的等待秒数（1–30，默认 5）。"
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "门位置"
+            },
+            "firmware_update_available": {
+                "name": "有可用固件更新"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "设备状态证明查询失败（{error_detail}）。"
+        },
+        "get_firmware_info_failed": {
+            "message": "固件信息查询失败（{error_detail}）。"
+        },
+        "get_firmware_update_status_failed": {
+            "message": "固件更新状态查询失败（{error_detail}）。"
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "自动更新设置查询失败（{error_detail}）。"
+        },
+        "get_product_info_failed": {
+            "message": "产品/SKU 信息查询失败（{error_detail}）。"
+        },
+        "get_home_feature_support_failed": {
+            "message": "家庭/设备支持功能查询失败（{error_detail}）。"
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "访问代码槽位 CRC 查询失败（{error_detail}）。"
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "8 个访问代码组成的块的 CRC 查询失败（{error_detail}）。"
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "64 个访问代码组成的块的 CRC 查询失败（{error_detail}）。"
+        },
+        "get_access_code_crc_failed": {
+            "message": "远程访问代码 CRC 查询失败（{error_detail}）。"
+        },
+        "get_access_codes_failed": {
+            "message": "云端访问代码查询失败（{error_detail}）。"
+        },
+        "get_access_code_status_failed": {
+            "message": "访问代码同步状态查询失败（{error_detail}）。"
+        },
+        "discover_access_codes_failed": {
+            "message": "访问代码发现失败（{error_detail}）。"
         }
     },
     "issues": {

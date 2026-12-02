@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "Ottieni la prova di stato del dispositivo",
+            "description": "Interroga la prova di stato del dispositivo nel cloud senza modificare le impostazioni della serratura o lo stato di HA. Restituisce la risposta grezza.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "Ottieni le informazioni sul firmware",
+            "description": "Interroga le informazioni sul firmware nel cloud senza modificare le impostazioni della serratura o lo stato di HA. Restituisce la risposta grezza.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Usa l’endpoint dell’app",
+                    "description": "Usa l’host API dell’app mobile anziché quello predefinito solo per questa richiesta. Disattivato per impostazione predefinita."
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "Ottieni lo stato di aggiornamento del firmware",
+            "description": "Interroga lo stato di aggiornamento del firmware nel cloud senza modificare le impostazioni della serratura o lo stato di HA. Restituisce la risposta grezza.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "Ottieni le impostazioni di aggiornamento automatico",
+            "description": "Interroga le impostazioni di aggiornamento automatico nel cloud senza modificare le impostazioni della serratura o lo stato di HA. Restituisce la risposta grezza.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "Ottieni le informazioni sul prodotto/SKU",
+            "description": "Interroga le informazioni sul prodotto/SKU nel cloud senza modificare le impostazioni della serratura o lo stato di HA. Restituisce la risposta grezza.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "use_app_endpoint": {
+                    "name": "Usa l’endpoint dell’app",
+                    "description": "Usa l’host API dell’app mobile anziché quello predefinito solo per questa richiesta. Disattivato per impostazione predefinita."
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "Ottieni le funzionalità supportate dalla casa/dal dispositivo",
+            "description": "Interroga le funzionalità supportate dalla casa/dal dispositivo nel cloud senza modificare le impostazioni della serratura o lo stato di HA. Restituisce la risposta grezza.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Voce di configurazione",
+                    "description": "La voce dell’integrazione Kwikset per la casa."
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "Ottieni il CRC di uno slot del codice di accesso",
+            "description": "Interroga l’indice CRC del codice di accesso selezionato. Restituisce per impostazione predefinita il JSON grezzo del cloud; consente di attendere la risposta WebSocket corrispondente. Non interpreta l’occupazione né modifica i codici salvati.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "index": {
+                    "name": "Indice",
+                    "description": "Indice numerico dell’endpoint (0-255). L’integrazione formatta l’URL secondo i requisiti dell’app. Gli indici di slot/blocco validi dipendono dalla serratura."
+                },
+                "wait_for_update": {
+                    "name": "Attendi la risposta",
+                    "description": "Acquisisce la risposta WebSocket corrispondente al token della richiesta. Restituisce il risultato dell’acquisizione con la conferma e la risposta grezza."
+                },
+                "timeout": {
+                    "name": "Timeout della risposta",
+                    "description": "Secondi di attesa dopo la conferma HTTP (1–30; valore predefinito 20). Usato solo quando «Attendi la risposta» è attivato."
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "Ottieni il CRC di un blocco di 8 codici di accesso",
+            "description": "Interroga l’indice CRC del codice di accesso selezionato. Restituisce per impostazione predefinita il JSON grezzo del cloud; consente di attendere la risposta WebSocket corrispondente. Non interpreta l’occupazione né modifica i codici salvati.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "index": {
+                    "name": "Indice",
+                    "description": "Indice numerico dell’endpoint (0-255). L’integrazione formatta l’URL secondo i requisiti dell’app. Gli indici di slot/blocco validi dipendono dalla serratura."
+                },
+                "wait_for_update": {
+                    "name": "Attendi la risposta",
+                    "description": "Acquisisce la risposta WebSocket corrispondente al token della richiesta. Restituisce il risultato dell’acquisizione con la conferma e la risposta grezza."
+                },
+                "timeout": {
+                    "name": "Timeout della risposta",
+                    "description": "Secondi di attesa dopo la conferma HTTP (1–30; valore predefinito 20). Usato solo quando «Attendi la risposta» è attivato."
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "Ottieni il CRC di un blocco di 64 codici di accesso",
+            "description": "Interroga l’indice CRC del codice di accesso selezionato. Restituisce per impostazione predefinita il JSON grezzo del cloud; consente di attendere la risposta WebSocket corrispondente. Non interpreta l’occupazione né modifica i codici salvati.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "index": {
+                    "name": "Indice",
+                    "description": "Indice numerico dell’endpoint (0-255). L’integrazione formatta l’URL secondo i requisiti dell’app. Gli indici di slot/blocco validi dipendono dalla serratura."
+                },
+                "wait_for_update": {
+                    "name": "Attendi la risposta",
+                    "description": "Acquisisce la risposta WebSocket corrispondente al token della richiesta. Restituisce il risultato dell’acquisizione con la conferma e la risposta grezza."
+                },
+                "timeout": {
+                    "name": "Timeout della risposta",
+                    "description": "Secondi di attesa dopo la conferma HTTP (1–30; valore predefinito 20). Usato solo quando «Attendi la risposta» è attivato."
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "Ottieni il CRC dei codici di accesso remoti",
+            "description": "Interroga la somma di controllo complessiva dei codici di accesso remoti senza modificare la serratura o i dati di tracciamento di HA. Restituisce la risposta grezza del cloud, non il numero di codici.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "Ottieni i codici di accesso dal cloud",
+            "description": "Interroga i codici di accesso direttamente nel cloud Kwikset senza modificare i dati di tracciamento di HA. La risposta può contenere PIN e informazioni personali.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "Ottieni lo stato di sincronizzazione dei codici di accesso",
+            "description": "Interroga lo stato di sincronizzazione nel cloud di una richiesta di creazione o modifica di un codice di accesso senza modificare la serratura o i dati di tracciamento di HA.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "token": {
+                    "name": "Token dell’operazione",
+                    "description": "Il token restituito dall’azione di creazione o modifica di un codice di accesso."
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "Rileva i codici di accesso",
+            "description": "Rileva gli slot occupati e aggiorna il sensore basato sul rilevamento. Gli slot non disponibili sono esclusi dal conteggio osservato senza eliminare i metadati di programmazione salvati. Le risposte sconosciute mantengono le osservazioni precedenti.",
+            "fields": {
+                "device_id": {
+                    "name": "Dispositivo",
+                    "description": "La serratura Kwikset."
+                },
+                "start_index": {
+                    "name": "Primo slot",
+                    "description": "Primo indice da interrogare (0–255; valore predefinito 0)."
+                },
+                "end_index": {
+                    "name": "Ultimo slot",
+                    "description": "Ultimo indice, incluso (0–255; valore predefinito 7). Al massimo 16 slot per chiamata."
+                },
+                "timeout": {
+                    "name": "Timeout della risposta",
+                    "description": "Secondi di attesa per slot dopo la relativa conferma HTTP (1–30; valore predefinito 5)."
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "Posizione della porta"
+            },
+            "firmware_update_available": {
+                "name": "Aggiornamento firmware disponibile"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "Interrogazione della prova di stato del dispositivo non riuscita ({error_detail})."
+        },
+        "get_firmware_info_failed": {
+            "message": "Interrogazione delle informazioni sul firmware non riuscita ({error_detail})."
+        },
+        "get_firmware_update_status_failed": {
+            "message": "Interrogazione dello stato di aggiornamento del firmware non riuscita ({error_detail})."
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "Interrogazione delle impostazioni di aggiornamento automatico non riuscita ({error_detail})."
+        },
+        "get_product_info_failed": {
+            "message": "Interrogazione delle informazioni sul prodotto/SKU non riuscita ({error_detail})."
+        },
+        "get_home_feature_support_failed": {
+            "message": "Interrogazione delle funzionalità supportate dalla casa/dal dispositivo non riuscita ({error_detail})."
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "Interrogazione del CRC dello slot del codice di accesso non riuscita ({error_detail})."
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "Interrogazione del CRC del blocco di 8 codici di accesso non riuscita ({error_detail})."
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "Interrogazione del CRC del blocco di 64 codici di accesso non riuscita ({error_detail})."
+        },
+        "get_access_code_crc_failed": {
+            "message": "Interrogazione del CRC dei codici di accesso remoti non riuscita ({error_detail})."
+        },
+        "get_access_codes_failed": {
+            "message": "Interrogazione dei codici di accesso nel cloud non riuscita ({error_detail})."
+        },
+        "get_access_code_status_failed": {
+            "message": "Interrogazione dello stato di sincronizzazione dei codici di accesso non riuscita ({error_detail})."
+        },
+        "discover_access_codes_failed": {
+            "message": "Rilevamento dei codici di accesso non riuscito ({error_detail})."
         }
     },
     "issues": {

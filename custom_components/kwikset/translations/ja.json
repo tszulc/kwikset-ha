@@ -356,6 +356,196 @@
                     "description": "How long (in seconds) the lock waits before automatically re-locking. Only applied when auto-lock is enabled. Defaults to 30 seconds."
                 }
             }
+        },
+        "get_device_proof_of_status": {
+            "name": "デバイスの状態証明を取得",
+            "description": "ロック設定やHAの状態を変更せずに、クラウドからデバイスの状態証明を照会します。未加工の応答を返します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                }
+            }
+        },
+        "get_firmware_info": {
+            "name": "ファームウェア情報を取得",
+            "description": "ロック設定やHAの状態を変更せずに、クラウドからファームウェア情報を照会します。未加工の応答を返します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "use_app_endpoint": {
+                    "name": "アプリのエンドポイントを使用",
+                    "description": "このリクエストに限り、既定のAPIホストの代わりにモバイルアプリのAPIホストを使用します。既定では無効です。"
+                }
+            }
+        },
+        "get_firmware_update_status": {
+            "name": "ファームウェア更新状態を取得",
+            "description": "ロック設定やHAの状態を変更せずに、クラウドからファームウェア更新状態を照会します。未加工の応答を返します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                }
+            }
+        },
+        "get_automatic_update_settings": {
+            "name": "自動更新設定を取得",
+            "description": "ロック設定やHAの状態を変更せずに、クラウドから自動更新設定を照会します。未加工の応答を返します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                }
+            }
+        },
+        "get_product_info": {
+            "name": "製品/SKU情報を取得",
+            "description": "ロック設定やHAの状態を変更せずに、クラウドから製品/SKU情報を照会します。未加工の応答を返します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "use_app_endpoint": {
+                    "name": "アプリのエンドポイントを使用",
+                    "description": "このリクエストに限り、既定のAPIホストの代わりにモバイルアプリのAPIホストを使用します。既定では無効です。"
+                }
+            }
+        },
+        "get_home_feature_support": {
+            "name": "ホーム/デバイスの対応機能を取得",
+            "description": "ロック設定やHAの状態を変更せずに、クラウドからホーム/デバイスの対応機能を照会します。未加工の応答を返します。",
+            "fields": {
+                "config_entry_id": {
+                    "name": "設定エントリ",
+                    "description": "ホームのKwikset統合エントリ。"
+                }
+            }
+        },
+        "get_access_code_slot_crc": {
+            "name": "アクセスコードスロットのCRCを取得",
+            "description": "選択したアクセスコードのCRCインデックスを照会します。既定ではクラウドの未加工JSONを返し、必要に応じて対応するWebSocket応答を待機します。使用状況の解釈や保存済みコードの変更は行いません。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "index": {
+                    "name": "インデックス",
+                    "description": "エンドポイントの数値インデックス（0-255）。統合はアプリの要件に従ってURLを整形します。有効なスロット/ブロックのインデックスはロックによって異なります。"
+                },
+                "wait_for_update": {
+                    "name": "応答を待機",
+                    "description": "リクエストトークンに一致するWebSocket応答を取得します。確認応答と未加工の応答を含む取得結果を返します。"
+                },
+                "timeout": {
+                    "name": "応答タイムアウト",
+                    "description": "HTTP確認応答後の待機秒数（1–30、既定値20）。「応答を待機」が有効な場合のみ使用します。"
+                }
+            }
+        },
+        "get_access_code_block8_crc": {
+            "name": "アクセスコード8個のブロックのCRCを取得",
+            "description": "選択したアクセスコードのCRCインデックスを照会します。既定ではクラウドの未加工JSONを返し、必要に応じて対応するWebSocket応答を待機します。使用状況の解釈や保存済みコードの変更は行いません。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "index": {
+                    "name": "インデックス",
+                    "description": "エンドポイントの数値インデックス（0-255）。統合はアプリの要件に従ってURLを整形します。有効なスロット/ブロックのインデックスはロックによって異なります。"
+                },
+                "wait_for_update": {
+                    "name": "応答を待機",
+                    "description": "リクエストトークンに一致するWebSocket応答を取得します。確認応答と未加工の応答を含む取得結果を返します。"
+                },
+                "timeout": {
+                    "name": "応答タイムアウト",
+                    "description": "HTTP確認応答後の待機秒数（1–30、既定値20）。「応答を待機」が有効な場合のみ使用します。"
+                }
+            }
+        },
+        "get_access_code_block64_crc": {
+            "name": "アクセスコード64個のブロックのCRCを取得",
+            "description": "選択したアクセスコードのCRCインデックスを照会します。既定ではクラウドの未加工JSONを返し、必要に応じて対応するWebSocket応答を待機します。使用状況の解釈や保存済みコードの変更は行いません。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "index": {
+                    "name": "インデックス",
+                    "description": "エンドポイントの数値インデックス（0-255）。統合はアプリの要件に従ってURLを整形します。有効なスロット/ブロックのインデックスはロックによって異なります。"
+                },
+                "wait_for_update": {
+                    "name": "応答を待機",
+                    "description": "リクエストトークンに一致するWebSocket応答を取得します。確認応答と未加工の応答を含む取得結果を返します。"
+                },
+                "timeout": {
+                    "name": "応答タイムアウト",
+                    "description": "HTTP確認応答後の待機秒数（1–30、既定値20）。「応答を待機」が有効な場合のみ使用します。"
+                }
+            }
+        },
+        "get_access_code_crc": {
+            "name": "リモートアクセスコードのCRCを取得",
+            "description": "ロックやHAの追跡データを変更せずに、リモートアクセスコード全体のチェックサムを照会します。コード数ではなく、クラウドの未加工の応答を返します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                }
+            }
+        },
+        "get_access_codes": {
+            "name": "クラウドのアクセスコードを取得",
+            "description": "HAの追跡データを変更せずに、Kwiksetクラウドからアクセスコードを直接照会します。応答にはPINや個人情報が含まれる場合があります。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                }
+            }
+        },
+        "get_access_code_status": {
+            "name": "アクセスコードの同期状態を取得",
+            "description": "ロックやHAの追跡データを変更せずに、アクセスコードの作成または編集リクエストのクラウド同期状態を照会します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "token": {
+                    "name": "操作トークン",
+                    "description": "アクセスコードの作成または編集アクションが返したトークン。"
+                }
+            }
+        },
+        "discover_access_codes": {
+            "name": "アクセスコードを検出",
+            "description": "使用中のスロットを検出し、検出結果に基づくセンサーを更新します。利用できないスロットは、保存済みのプログラミングメタデータを削除せずに観測数から除外します。不明な応答の場合は以前の観測結果を保持します。",
+            "fields": {
+                "device_id": {
+                    "name": "デバイス",
+                    "description": "Kwiksetのロックデバイス。"
+                },
+                "start_index": {
+                    "name": "最初のスロット",
+                    "description": "照会する最初のインデックス（0–255、既定値0）。"
+                },
+                "end_index": {
+                    "name": "最後のスロット",
+                    "description": "最後のインデックス（この値を含む、0–255、既定値7）。呼び出しごとに最大16スロット。"
+                },
+                "timeout": {
+                    "name": "応答タイムアウト",
+                    "description": "各スロットのHTTP確認応答後の待機秒数（1–30、既定値5）。"
+                }
+            }
         }
     },
     "config": {
@@ -554,6 +744,9 @@
             },
             "home_user_count": {
                 "name": "Home user count"
+            },
+            "sku": {
+                "name": "SKU"
             }
         },
         "switch": {
@@ -568,6 +761,14 @@
             },
             "autolock_switch": {
                 "name": "Auto Lock"
+            }
+        },
+        "binary_sensor": {
+            "door_position": {
+                "name": "ドアの位置"
+            },
+            "firmware_update_available": {
+                "name": "ファームウェア更新あり"
             }
         }
     },
@@ -667,6 +868,45 @@
         },
         "set_autolock_failed": {
             "message": "Failed to update auto-lock settings. The device may be offline. Please try again."
+        },
+        "get_device_proof_of_status_failed": {
+            "message": "デバイスの状態証明の照会に失敗しました（{error_detail}）。"
+        },
+        "get_firmware_info_failed": {
+            "message": "ファームウェア情報の照会に失敗しました（{error_detail}）。"
+        },
+        "get_firmware_update_status_failed": {
+            "message": "ファームウェア更新状態の照会に失敗しました（{error_detail}）。"
+        },
+        "get_automatic_update_settings_failed": {
+            "message": "自動更新設定の照会に失敗しました（{error_detail}）。"
+        },
+        "get_product_info_failed": {
+            "message": "製品/SKU情報の照会に失敗しました（{error_detail}）。"
+        },
+        "get_home_feature_support_failed": {
+            "message": "ホーム/デバイスの対応機能の照会に失敗しました（{error_detail}）。"
+        },
+        "get_access_code_slot_crc_failed": {
+            "message": "アクセスコードスロットのCRC照会に失敗しました（{error_detail}）。"
+        },
+        "get_access_code_block8_crc_failed": {
+            "message": "アクセスコード8個のブロックのCRC照会に失敗しました（{error_detail}）。"
+        },
+        "get_access_code_block64_crc_failed": {
+            "message": "アクセスコード64個のブロックのCRC照会に失敗しました（{error_detail}）。"
+        },
+        "get_access_code_crc_failed": {
+            "message": "リモートアクセスコードのCRC照会に失敗しました（{error_detail}）。"
+        },
+        "get_access_codes_failed": {
+            "message": "クラウドのアクセスコードの照会に失敗しました（{error_detail}）。"
+        },
+        "get_access_code_status_failed": {
+            "message": "アクセスコードの同期状態の照会に失敗しました（{error_detail}）。"
+        },
+        "discover_access_codes_failed": {
+            "message": "アクセスコードの検出に失敗しました（{error_detail}）。"
         }
     },
     "issues": {
