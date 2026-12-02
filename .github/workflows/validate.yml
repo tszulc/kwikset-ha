@@ -50,14 +50,8 @@ jobs:
           uv pip install --system ruff mypy
           uv pip install --system -r requirements_test.txt
 
-      - name: Run ruff check
-        run: ruff check custom_components/kwikset tests/
-
-      - name: Run ruff format check
-        run: ruff format --check custom_components/kwikset tests/
-
-      - name: Run mypy
-        run: mypy custom_components/kwikset --ignore-missing-imports
+      - name: Run lint and type checks
+        run: ./scripts/validate lint
 
   # ============================================================================
   # Test Job - Runs pytest suite
@@ -91,7 +85,7 @@ jobs:
           uv pip install --system -r requirements_test.txt
 
       - name: Run pytest
-        run: pytest tests/ -v --tb=short
+        run: ./scripts/validate test
 
   # ============================================================================
   # Hassfest Job - Validates manifest.json and integration structure

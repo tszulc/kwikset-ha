@@ -1079,8 +1079,8 @@ Contributions are welcome! Please:
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes
-4. Run tests (`pytest tests/`)
-5. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Run validation (`./scripts/validate`)
+5. Commit your changes (`git commit -m 'feat: add amazing feature'`)
 6. Push to the branch (`git push origin feature/amazing-feature`)
 7. Open a Pull Request
 
@@ -1091,15 +1091,26 @@ Contributions are welcome! Please:
 git clone https://github.com/explosivo22/kwikset-ha.git
 cd kwikset-ha
 
-# Install dependencies
-pip install -r requirements_test.txt
+# Create a Python 3.12 environment and install dependencies
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements_test.txt
 
-# Run tests
-pytest tests/
+# Enable the tracked pre-commit hook (once per clone)
+git config --local core.hooksPath .githooks
 
-# Run linting
-ruff check custom_components/
+# Run all local checks manually
+./scripts/validate
 ```
+
+The pre-commit hook runs Ruff linting, formatting checks, mypy, and the full
+pytest suite before each commit, and blocks the commit if any check fails.
+The script uses `.venv/bin/python` when available, otherwise `python3` from
+your PATH. It checks the current working tree, including unstaged changes;
+stage the changes you intend to commit before running validation.
+
+Use `./scripts/validate lint` or `./scripts/validate test` to run just those
+checks. CI uses these same commands. Hassfest and HACS validation remain in CI.
+Local hooks can be bypassed and must be enabled separately in each clone.
 
 ---
 

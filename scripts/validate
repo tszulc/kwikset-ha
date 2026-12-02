@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")/.."
+
+# Use the project's environment even when Git runs outside an activated shell.
+python=python3
+if [ -x .venv/bin/python ]; then
+    python=.venv/bin/python
+fi
+
+case "${1:-all}" in
+    all|lint|test) mode=${1:-all} ;;
+    *) echo "Usage: $0 [all|lint|test]" >&2; exit 2 ;;
+esac
+
+if [ "$mode" != test ]; then
+    "$python" -m ruff check custom_components/kwikset tests/
+    "$python" -m ruff format --check custom_components/kwikset tests/
+    "$python" -m mypy custom_components/kwikset --ignore-missing-imports
+fi
+
+if [ "$mode" != lint ]; then
+    "$python" -m pytest tests/ -v --tb=short
+fi
