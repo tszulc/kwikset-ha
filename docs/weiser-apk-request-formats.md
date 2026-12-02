@@ -123,6 +123,26 @@ lock cannot be established from static inspection alone.
   empty `otauprogress`, and null `fwversion`. This establishes that the request
   received a response, not that firmware updates are unsupported or unavailable.
 
+## Follow-up diagnostic changes
+
+Live comparisons returned the same `BAD_ARGUMENT` / `GetFirmwareBundleURL`
+error for firmware and `SKU_NOT_FOUND` / `getDeviceSKU` error for product/SKU
+on both API hosts. Switching hosts alone did not resolve either lookup.
+
+The firmware and product/SKU diagnostic actions now send `x-app-ver: 2.12.0`,
+`x-platform: android`, and available lock metadata from the cached device-info
+response: `firmwarebundleversion` for `x-fw-ver`, `bleadvertisement` for
+`x-dev-typ`, and `productvariant` for Halo-3 `x-hw-var` or `hardwarevariant`
+otherwise. Halo-3 product IDs in this APK are 22, 23, 25, 26, and 27. Missing
+or malformed values are omitted rather than substituted with placeholders.
+Firmware versions accept dotted hexadecimal components; numeric headers accept
+up to ten decimal digits and are normalized to decimal strings.
+
+The provided Halo Select diagnostics establish all three lock values are
+available, and product ID 22 uses the product-variant branch. Successful live
+requests with these headers still need validation. The implementation does not
+fabricate phone headers, add secondary authorization, or change other actions.
+
 ## APK source locations
 
 Paths below are relative to JADX's `sources/` output; extracted APK and Java

@@ -23,6 +23,7 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 from logging import DEBUG
+from re import fullmatch
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import NoReturn
@@ -1298,11 +1299,35 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             " [truncated]" if len(body) > 4096 else "",
         )
 
+    def _cloud_diagnostic_headers(self) -> dict[str, str]:
+        """Build app-compatible headers from the latest device-info response."""
+        headers = {"x-app-ver": "2.12.0", "x-platform": "android"}
+        info = self._device_info
+        firmware = info.get(_KEY_FIRMWARE)
+        if isinstance(firmware, str) and fullmatch(
+            r"[0-9A-Fa-f]+(?:\.[0-9A-Fa-f]+)*", firmware
+        ):
+            headers["x-fw-ver"] = firmware
+        # The APK uses product variant for Halo-3 locks and hardware variant otherwise.
+        variant_key = (
+            "productvariant"
+            if str(info.get("productid")) in {"22", "23", "25", "26", "27"}
+            else "hardwarevariant"
+        )
+        for header, key in (
+            ("x-dev-typ", "bleadvertisement"),
+            ("x-hw-var", variant_key),
+        ):
+            value = str(info.get(key, ""))
+            if fullmatch(r"[0-9]{1,10}", value):
+                headers[header] = str(int(value))
+        return headers
+
     async def _async_get_cloud_diagnostic(
         self, path: str, *, use_app_endpoint: bool = False
     ) -> dict[str, Any]:
         """Keep optional response capture on the existing authenticated client."""
-        kwargs: dict[str, Any] = {}
+        kwargs: dict[str, Any] = {"headers": self._cloud_diagnostic_headers()}
         if RAW_PAYLOAD_LOGGER.level == DEBUG:
             # aiohttp caches the body so the client's JSON/error handling still runs.
             kwargs["raise_for_status"] = self._async_log_cloud_diagnostic_error

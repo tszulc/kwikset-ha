@@ -23,6 +23,76 @@ from custom_components.kwikset.services import _access_code_query_error_detail
 
 
 @pytest.mark.parametrize(
+    ("info", "expected"),
+    [
+        (
+            {
+                "productid": "22",
+                "productvariant": "01",
+                "hardwarevariant": "9",
+                "bleadvertisement": "08",
+                "firmwarebundleversion": "04.01.94.12",
+            },
+            {"x-fw-ver": "04.01.94.12", "x-dev-typ": "8", "x-hw-var": "1"},
+        ),
+        (
+            {
+                "productid": 17,
+                "productvariant": 9,
+                "hardwarevariant": "02",
+                "bleadvertisement": 7,
+                "firmwarebundleversion": "1.2.3",
+            },
+            {"x-fw-ver": "1.2.3", "x-dev-typ": "7", "x-hw-var": "2"},
+        ),
+        ({"productid": 22, "hardwarevariant": "9"}, {}),
+        ({}, {}),
+        (
+            {
+                "firmwarebundleversion": "1.2\r\ninjected: true",
+                "bleadvertisement": "8\n",
+                "hardwarevariant": None,
+            },
+            {},
+        ),
+        (
+            {
+                "firmwarebundleversion": "null",
+                "bleadvertisement": True,
+                "productid": 22,
+                "productvariant": 1.5,
+            },
+            {},
+        ),
+    ],
+)
+async def test_cloud_diagnostic_header_values(
+    hass: HomeAssistant,
+    mock_config_entry: MagicMock,
+    info: dict,
+    expected: dict,
+) -> None:
+    """Use observed device fields, the correct variant branch, and valid values."""
+    api = MagicMock()
+    api._request = AsyncMock(return_value={"data": []})
+    coordinator = KwiksetDeviceDataUpdateCoordinator(
+        hass=hass,
+        api_client=api,
+        device_id="test-lock",
+        device_name="Test lock",
+        update_interval=30,
+        config_entry=mock_config_entry,
+    )
+    coordinator._device_info = info
+    await coordinator.get_firmware_info()
+    api._request.assert_awaited_once_with(
+        "get",
+        "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/devices_v2/test-lock/firmware",
+        headers={"x-app-ver": "2.12.0", "x-platform": "android", **expected},
+    )
+
+
+@pytest.mark.parametrize(
     ("method", "path"),
     [
         ("get_firmware_info", "devices_v2/lock-id/firmware"),
@@ -57,6 +127,12 @@ async def test_cloud_error_capture(
         assert request.method == "GET"
         assert not await request.read()
         assert request.headers["Authorization"] == f"Bearer {tokens[0]}"
+        assert request.headers["x-app-ver"] == "2.12.0"
+        assert request.headers["x-platform"] == "android"
+        assert request.headers["x-fw-ver"] == "04.01.94.12"
+        assert request.headers["x-dev-typ"] == "8"
+        assert request.headers["x-hw-var"] == "1"
+        assert "x-app-name" not in request.headers
         if response_kind == "text":
             return web.Response(
                 text=f"Missing x-fw-ver {' '.join(tokens)} "
@@ -100,6 +176,13 @@ async def test_cloud_error_capture(
             update_interval=30,
             config_entry=mock_config_entry,
         )
+        coordinator._device_info = {
+            "productid": 22,
+            "productvariant": 1,
+            "hardwarevariant": "9",
+            "firmwarebundleversion": "04.01.94.12",
+            "bleadvertisement": "8",
+        }
         if status == 400:
             with pytest.raises(HomeAssistantError) as exc_info:
                 await getattr(coordinator, method)(use_app_endpoint=use_app_endpoint)
