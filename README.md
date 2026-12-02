@@ -741,19 +741,26 @@ only a lower bound within the requested range, not the lock's total code count.
 
 After a completed scan, confirmed occupied slots and names are saved in HA's
 existing access-code metadata store with `source: device` and an empty code.
-The access-code count sensor and its slot/name attributes update immediately;
-`list_access_codes` includes these entries too. They survive polling, integration
-reloads, and restarts. HA-managed metadata takes precedence, and matching slots
-are counted once. Discovered entries cannot supply a PIN for edit/enable/disable
+The access-code count sensor and its slot/name attributes use a separate observed
+inventory, never the union of saved HA programming records. A stale HA record or
+pending slot 0 therefore does not inflate the count. `list_access_codes` still
+includes saved programming metadata for management. They survive polling, integration
+reloads, and restarts. HA-managed programming metadata is preserved; sensor names come from discovery.
+Matching observed slots are counted once. Discovered entries cannot supply a PIN for edit/enable/disable
 actions; those actions still require an explicit PIN for device-sourced codes.
 
-Unavailable, malformed, unknown, or timed-out replies never remove known entries.
-Slots outside the requested range are preserved. A failed cloud request aborts
+Unavailable replies exclude a slot from the observed count, but do not delete
+its saved name/PIN metadata or establish that it is empty. Malformed, unknown,
+or timed-out replies preserve prior observations. Slots outside the requested
+range are preserved. The sensor is unknown before any device-backed inventory
+is available; its count is a lower bound, not proof of a complete inventory. A failed cloud request aborts
 the scan without merging its partial results. A successful delete through HA
 removes the corresponding entry. Deletions made in the app may leave stale
 entries because no confirmed-empty reply is decoded yet; this sensor reports
 last-known slots, not a complete live inventory. Discovery remains explicit;
-there is no automatic scan at startup or during polling. Home-user counts are
+there is no automatic scan at startup or during polling. Confirmed create/edit/
+delete actions refresh the affected slot, or indexes 0–15 when automatic assignment
+is unresolved. Scan other ranges explicitly when needed. Home-user counts are
 unchanged.
 
 Discovery returns and stores no discovered PINs or raw frames. Names are personal

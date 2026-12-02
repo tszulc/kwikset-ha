@@ -223,7 +223,7 @@ class KwiksetAccessCodeSensorEntityDescription(
 
     """
 
-    value_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], int]
+    value_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], int | None]
     attrs_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], dict[str, Any]]
 
 
@@ -236,9 +236,9 @@ ACCESS_CODE_SENSOR_DESCRIPTIONS: tuple[
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
         icon="mdi:key-variant",
-        value_fn=lambda coordinator: coordinator.total_access_codes,
+        value_fn=lambda coordinator: coordinator.discovered_access_code_count,
         attrs_fn=lambda coordinator: {
-            "occupied_slots": coordinator.occupied_slots,
+            "occupied_slots": sorted(coordinator.discovered_access_codes),
             "access_codes": [
                 {
                     "slot": entry["slot"],
@@ -248,7 +248,8 @@ ACCESS_CODE_SENSOR_DESCRIPTIONS: tuple[
                     "schedule_type": entry["schedule_type"],
                 }
                 for entry in sorted(
-                    coordinator.access_codes.values(), key=lambda e: e["slot"]
+                    coordinator.discovered_access_codes.values(),
+                    key=lambda e: e["slot"],
                 )
             ],
         },

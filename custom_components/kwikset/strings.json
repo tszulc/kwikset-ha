@@ -519,7 +519,7 @@
         },
         "discover_access_codes": {
             "name": "Discover access codes",
-            "description": "Query a small slot range sequentially and save confirmed slot names and occupancy to update the access-code count. Preserves HA-managed entries and does not return or store discovered PINs.",
+            "description": "Discover occupied slots and update the discovery-backed sensor. Unavailable slots are excluded from the observed count without deleting saved programming metadata. Unknown replies preserve prior observations.",
             "fields": {
                 "device_id": {
                     "name": "Device",

@@ -60,8 +60,12 @@ async def test_discovery_updates_sensor_and_persists_without_pins(
         entry["source"] == "device" for entry in state.attributes["access_codes"]
     )
     store_data = await Store(hass, STORAGE_VERSION, STORAGE_KEY).async_load()
-    assert len(store_data[MOCK_DEVICE_ID]) == 6
-    assert all(entry["code"] == "" for entry in store_data[MOCK_DEVICE_ID].values())
+    assert len([k for k in store_data[MOCK_DEVICE_ID] if k.isdecimal()]) == 6
+    assert all(
+        entry["code"] == ""
+        for k, entry in store_data[MOCK_DEVICE_ID].items()
+        if k.isdecimal()
+    )
     assert coordinator.get_tracked_code(1) is None
 
     await coordinator.async_refresh()
@@ -73,6 +77,7 @@ async def test_discovery_updates_sensor_and_persists_without_pins(
         MOCK_DEVICE_ID
     ]
     assert restored.total_access_codes == 6
+    assert restored.discovered_access_code_count == 6
     assert restored.access_codes[1]["source"] == "device"
 
 
@@ -105,6 +110,9 @@ async def test_incomplete_rescan_preserves_known_slot(
     result = await coordinator.async_discover_access_codes(4, 4, wait_seconds=1)
     assert result["confirmed_count"] == 0
     assert coordinator.access_codes == original
+    assert coordinator.discovered_access_code_count == (
+        0 if status == "unavailable" else 1
+    )
 
 
 async def test_discovery_preserves_ha_metadata_and_updates_device_name(
@@ -170,3 +178,32 @@ async def test_aborted_scan_does_not_merge_partial_results(
     with pytest.raises(ValueError, match="Cloud failure"):
         await coordinator.async_discover_access_codes(1, 2, wait_seconds=1)
     assert coordinator.total_access_codes == 0
+
+
+async def test_discovery_count_ignores_stale_ha_slot_but_retains_pin_metadata(
+    hass: HomeAssistant, mock_api: MagicMock
+) -> None:
+    _, co = await _setup_entry_with_device(hass, mock_api)
+    await co.async_track_access_code(
+        slot=7, name="Stale", code="0000", schedule_type="all_day"
+    )
+    assert co.discovered_access_code_count is None
+    co.async_capture_access_code_reply = AsyncMock(
+        side_effect=[
+            {
+                "status": "received",
+                "returned_index": i,
+                "reply": {"accesscodebyindex": _frame(i), "issyncsuccess": True},
+            }
+            for i in range(1, 7)
+        ]
+        + [{"status": "unavailable", "returned_index": None, "reply": None}]
+    )
+    await co.async_discover_access_codes(1, 7, wait_seconds=1)
+    assert co.total_access_codes == 7
+    assert co.discovered_access_code_count == 6
+
+    assert sorted(co.discovered_access_codes) == list(range(1, 7))
+    assert co.get_tracked_code(7)["code"] == "0000"
+    await co.async_refresh()
+    assert co.discovered_access_code_count == 6

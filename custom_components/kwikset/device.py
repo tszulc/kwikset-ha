@@ -759,6 +759,34 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Return total number of known occupied access code slots."""
         return len(self.access_codes)
 
+    @property
+    def discovered_access_codes(self) -> dict[int, AccessCodeEntry]:
+        """Return observed slots separately from saved HA programming metadata."""
+        store = self._access_code_store_data.get(self.device_id, {})
+        snapshot = store.get("__discovery")
+        if snapshot is None:
+            # Older versions persisted only confirmed device-sourced entries.
+            return {
+                int(key): self.access_codes[int(key)]
+                for key, value in store.items()
+                if key.isdecimal() and value.get("source") == "device"
+            }
+        observed: dict[int, AccessCodeEntry] = {}
+        for key, name in snapshot["slots"].items():
+            index = int(key)
+            entry = self.access_codes.get(index)
+            if entry is not None:
+                observed[index] = {**entry, "name": name, "code": ""}
+        return observed
+
+    @property
+    def discovered_access_code_count(self) -> int | None:
+        """Return discovery-backed count, unknown until there is device evidence."""
+        store = self._access_code_store_data.get(self.device_id, {})
+        if "__discovery" not in store and not self.discovered_access_codes:
+            return None
+        return len(self.discovered_access_codes)
+
     # -------------------------------------------------------------------------
     # Home User Properties
     # -------------------------------------------------------------------------
@@ -1016,7 +1044,11 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     async def async_remove_access_code(self, slot: int) -> None:
         """Remove a tracked access code from persistent store."""
         device_store = self._access_code_store_data.get(self.device_id, {})
-        if device_store.pop(str(slot), None) is not None:
+        snapshot = device_store.get("__discovery")
+        changed = False
+        if snapshot is not None:
+            changed = snapshot["slots"].pop(str(slot), None) is not None
+        if device_store.pop(str(slot), None) is not None or changed:
             await self._async_save_store()
         self._device_reported_slots.pop(slot, None)
         self.async_update_listeners()
@@ -1355,7 +1387,22 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> None:
         """Persist only confirmed device metadata, preserving HA-managed entries."""
         device_store = self._access_code_store_data.setdefault(self.device_id, {})
-        changed = False
+        previous = device_store.get("__discovery")
+        observed = (
+            dict(previous["slots"])
+            if previous is not None
+            else {str(i): e["name"] for i, e in self.discovered_access_codes.items()}
+        )
+        for slot in slots:
+            key = str(slot["requested_index"])
+            if slot["status"] == "occupied":
+                observed[key] = slot["name"]
+            elif slot["status"] == "unavailable":
+                # Exclude unobserved slots from the count; keep programming metadata.
+                observed.pop(key, None)
+        snapshot = {"slots": observed}
+        changed = previous != snapshot
+        device_store["__discovery"] = snapshot
         for slot in slots:
             if slot["status"] != "occupied":
                 continue
