@@ -31,6 +31,7 @@ from typing import TypedDict
 from typing import TypeVar
 
 from aiohttp import ClientResponse
+from aiohttp import ClientResponseError
 from aiokwikset import API
 from aiokwikset import AccessCodeResult  # type: ignore[attr-defined]
 from aiokwikset import AccessCodeSchedule  # type: ignore[attr-defined]
@@ -187,6 +188,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         api_call: Callable[..., Awaitable[_T]],
         *args: Any,
         reauth_on_failure: bool = True,
+        retry_bad_request: bool = True,
         **kwargs: Any,
     ) -> _T:
         """Execute API call with retry logic.
@@ -232,6 +234,12 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                     )
                     await asyncio.sleep(RETRY_DELAY_SECONDS)
             except (RequestError, KwiksetConnectionError) as err:
+                if (
+                    not retry_bad_request
+                    and isinstance(err.__cause__, ClientResponseError)
+                    and err.__cause__.status == 400
+                ):
+                    raise
                 last_error = err
                 if attempt < MAX_RETRY_ATTEMPTS - 1:
                     LOGGER.debug(
@@ -1278,10 +1286,18 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             reauth_on_failure=False,
         )
 
-    async def _async_log_cloud_diagnostic_error(self, response: ClientResponse) -> None:
-        """Capture opted-in error bodies before the client discards them."""
-        if response.status < 400 or RAW_PAYLOAD_LOGGER.level != DEBUG:
+    async def _async_check_cloud_diagnostic_response(
+        self, response: ClientResponse
+    ) -> None:
+        """Preserve HTTP errors and capture their bodies only on explicit opt-in."""
+        if response.status < 400:
             return
+        if RAW_PAYLOAD_LOGGER.level == DEBUG:
+            await self._async_log_cloud_diagnostic_error(response)
+        response.raise_for_status()
+
+    async def _async_log_cloud_diagnostic_error(self, response: ClientResponse) -> None:
+        """Capture error bodies before the client discards them."""
         body = await response.text(errors="replace")
         for token in (
             self.api_client.id_token,
@@ -1327,10 +1343,10 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self, path: str, *, use_app_endpoint: bool = False
     ) -> dict[str, Any]:
         """Keep optional response capture on the existing authenticated client."""
-        kwargs: dict[str, Any] = {"headers": self._cloud_diagnostic_headers()}
-        if RAW_PAYLOAD_LOGGER.level == DEBUG:
-            # aiohttp caches the body so the client's JSON/error handling still runs.
-            kwargs["raise_for_status"] = self._async_log_cloud_diagnostic_error
+        kwargs: dict[str, Any] = {
+            "headers": self._cloud_diagnostic_headers(),
+            "raise_for_status": self._async_check_cloud_diagnostic_response,
+        }
         base_url = APP_API_BASE_URL if use_app_endpoint else f"{API_BASE_URL}/prod_v1"
         # shortcut: use the private helper until aiokwikset exposes this endpoint.
         return await self._api_call_with_retry(
@@ -1338,6 +1354,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             "get",
             f"{base_url}/{path}",
             reauth_on_failure=False,
+            retry_bad_request=False,
             **kwargs,
         )
 

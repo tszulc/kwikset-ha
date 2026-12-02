@@ -942,7 +942,8 @@ The same opt-in also captures HTTP error response bodies from
 failing action, then look for `SENSITIVE cloud diagnostic error` in the HA logs.
 The entry contains the endpoint name, API hostname, HTTP status, and up to 4096 characters
 of the response body; longer bodies are marked `[truncated]`. Non-JSON error
-responses are captured too. Existing retries may produce repeated entries.
+responses are captured too. HTTP 400 responses from these two actions are not retried. Transient failures
+such as HTTP 500 still retry and may produce repeated entries.
 
 HTTP capture does not print request/response headers or successful response
 bodies. Known ID tokens, access tokens, and refresh tokens are replaced with
