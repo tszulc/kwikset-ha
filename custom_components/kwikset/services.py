@@ -17,7 +17,7 @@ Quality Scale:
 from __future__ import annotations
 
 import calendar
-import datetime
+import datetime as dt
 import functools
 from functools import reduce
 from operator import or_
@@ -411,9 +411,9 @@ def _build_home_user_access_time(data: dict[str, Any]) -> dict[str, Any] | None:
                 translation_key="missing_weekly_fields",
             )
         # Convert time objects to epoch using a reference date
-        ref_date = datetime.date(2026, 1, 1)
-        start_dt = datetime.datetime.combine(ref_date, start_time)
-        end_dt = datetime.datetime.combine(ref_date, end_time)
+        ref_date = dt.date(2026, 1, 1)
+        start_dt = dt.datetime.combine(ref_date, start_time)
+        end_dt = dt.datetime.combine(ref_date, end_time)
         start_epoch = str(int(calendar.timegm(start_dt.timetuple())))
         end_epoch = str(int(calendar.timegm(end_dt.timetuple())))
         return {
@@ -443,9 +443,9 @@ def _build_schedule(data: dict[str, Any]) -> AccessCodeSchedule:
 
     kwargs: dict[str, Any] = {"schedule_type": schedule_type}
 
-    # Parse time fields (cv.time returns datetime.time objects)
-    start_time: datetime.time | None = data.get("start_time")
-    end_time: datetime.time | None = data.get("end_time")
+    # Parse time fields (cv.time returns dt.time objects)
+    start_time: dt.time | None = data.get("start_time")
+    end_time: dt.time | None = data.get("end_time")
 
     if start_time is not None:
         kwargs["start_hour"] = start_time.hour
@@ -455,9 +455,9 @@ def _build_schedule(data: dict[str, Any]) -> AccessCodeSchedule:
         kwargs["end_hour"] = end_time.hour
         kwargs["end_minute"] = end_time.minute
 
-    # Parse date fields (cv.date returns datetime.date objects)
-    start_date: datetime.date | None = data.get("start_date")
-    end_date: datetime.date | None = data.get("end_date")
+    # Parse date fields (cv.date returns dt.date objects)
+    start_date: dt.date | None = data.get("start_date")
+    end_date: dt.date | None = data.get("end_date")
 
     if start_date is not None:
         kwargs["start_month"] = start_date.month

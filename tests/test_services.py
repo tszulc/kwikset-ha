@@ -8,7 +8,7 @@ Quality Scale: Platinum tier - comprehensive service testing infrastructure.
 
 from __future__ import annotations
 
-import datetime
+import datetime as dt
 from copy import deepcopy
 from unittest.mock import ANY
 from unittest.mock import AsyncMock
@@ -211,10 +211,10 @@ class TestScheduleBuilder:
         """Test building a date-range schedule with dates and times."""
         data = {
             "schedule_type": "date_range",
-            "start_date": datetime.date(2026, 3, 1),
-            "end_date": datetime.date(2026, 3, 7),
-            "start_time": datetime.time(8, 0),
-            "end_time": datetime.time(22, 0),
+            "start_date": dt.date(2026, 3, 1),
+            "end_date": dt.date(2026, 3, 7),
+            "start_time": dt.time(8, 0),
+            "end_time": dt.time(22, 0),
         }
         schedule = _build_schedule(data)
         assert schedule.schedule_type == ScheduleType.DATE_RANGE
@@ -232,8 +232,8 @@ class TestScheduleBuilder:
         data = {
             "schedule_type": "weekly",
             "days_of_week": ["monday", "wednesday", "friday"],
-            "start_time": datetime.time(9, 0),
-            "end_time": datetime.time(17, 0),
+            "start_time": dt.time(9, 0),
+            "end_time": dt.time(17, 0),
         }
         schedule = _build_schedule(data)
         assert schedule.schedule_type == ScheduleType.WEEKLY
