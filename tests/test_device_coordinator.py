@@ -2052,104 +2052,6 @@ class TestAccessCodeTracking:
 class TestSlotParsing:
     """Tests for device data slot parsing methods."""
 
-    async def test_parse_bitmap_empty(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test bitmap parsing with None value."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-        )
-
-        result = coordinator._parse_access_code_bitmap(None, max_slots=64)
-        assert result == {}
-
-    async def test_parse_bitmap_valid_hex(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test bitmap parsing with valid hex string."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-        )
-
-        # 0x05 = binary 101 → slots 0 and 2 occupied
-        result = coordinator._parse_access_code_bitmap("05", max_slots=8)
-        assert 0 in result
-        assert 2 in result
-        assert 1 not in result
-
-    async def test_parse_bitmap_invalid(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test bitmap parsing with invalid value."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-        )
-
-        result = coordinator._parse_access_code_bitmap("not_hex", max_slots=8)
-        assert result == {}
-
-    async def test_parse_access_code_crc_empty(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test CRC parsing with empty value."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-        )
-
-        result = coordinator._parse_access_code_crc(None)
-        assert result == {}
-
-        result = coordinator._parse_access_code_crc("")
-        assert result == {}
-
     async def test_discover_device_slots_empty(
         self,
         hass: HomeAssistant,
@@ -2173,34 +2075,6 @@ class TestSlotParsing:
         # MOCK_DEVICE_INFO doesn't have access code fields
         result = coordinator._discover_device_slots(MOCK_DEVICE_INFO)
         assert result == {}
-
-    async def test_discover_device_slots_with_bitmap(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test slot discovery with bitmap data."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-        )
-
-        info_with_bitmap = {
-            **MOCK_DEVICE_INFO,
-            "accesscodeeight": "03",  # slots 0 and 1
-        }
-        result = coordinator._discover_device_slots(info_with_bitmap)
-        assert 0 in result
-        assert 1 in result
 
     async def test_parse_access_code_by_index_none(
         self,

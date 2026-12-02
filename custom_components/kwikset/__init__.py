@@ -307,7 +307,7 @@ async def _async_setup_websocket(
 
         device_id = payload.get(WEBSOCKET_FIELD_DEVICE_ID)
         if not device_id:
-            LOGGER.debug("Websocket event missing device ID: %s", data)
+            LOGGER.debug("Websocket event missing device ID")
             return
 
         coordinator = entry.runtime_data.devices.get(device_id)
@@ -318,7 +318,9 @@ async def _async_setup_websocket(
             )
             return
 
-        LOGGER.debug("Real-time event for device %s: %s", device_id, payload)
+        LOGGER.debug(
+            "Real-time event for device %s (%d fields)", device_id, len(payload)
+        )
         coordinator.handle_realtime_event(payload)
 
     client.subscriptions.set_callback(_handle_realtime_event)

@@ -390,7 +390,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         # Parse access code slot data from device info
         self._device_reported_slots = self._discover_device_slots(info)
-        self._log_access_code_fields(info)
 
         # Determine door_status from API response
         door_status = info.get(_KEY_DOOR_STATUS, "Unknown")
@@ -526,21 +525,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         if single_crc_raw:
             self._handle_single_access_code_crc(single_crc_raw)
 
-        # Re-parse access code fields if present in event
-        for ac_field in (
-            _KEY_ACCESS_CODE_CRC,
-            _KEY_ACCESS_CODE_64,
-            _KEY_ACCESS_CODE_8,
-            _KEY_ACCESS_CODE_BY_INDEX,
-        ):
-            # A single diagnostic frame is not a complete slot snapshot.
-            if event_data.get(ac_field) is not None and not (
-                ac_field == _KEY_ACCESS_CODE_BY_INDEX
-                and isinstance(event_data[ac_field], str)
-                and not event_data[ac_field].lstrip().startswith(("{", "["))
-            ):
-                self._device_reported_slots = self._discover_device_slots(event_data)
-                break
+        # Diagnostic CRC replies are not slot snapshots. Merge only structured data.
+        self._device_reported_slots.update(self._discover_device_slots(event_data))
 
         LOGGER.debug(
             "Applying real-time update for %s: door_status=%s",
@@ -801,122 +787,26 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     # Access Code Slot Parsing
     # -------------------------------------------------------------------------
 
-    def _parse_access_code_crc(self, raw: Any) -> dict[int, AccessCodeSlotData]:
-        """Parse accesscodecrc field for slot occupancy.
-
-        Expected format: Comma-delimited string of CRC tokens, each parseable
-        by aiokwikset.parse_single_access_code_crc().
-        """
-        if not raw or not isinstance(raw, str):
-            return {}
-
-        slots: dict[int, AccessCodeSlotData] = {}
-        tokens = raw.split(",")
-
-        for raw_token in tokens:
-            stripped = raw_token.strip()
-            if not stripped:
-                continue
-            try:
-                parsed = parse_single_access_code_crc(stripped)
-                if parsed.slot_index is not None:
-                    slots[parsed.slot_index] = AccessCodeSlotData(
-                        slot=parsed.slot_index,
-                        occupied=True,
-                        crc_token=parsed.crc_token,
-                        raw_data=stripped,
-                    )
-            except Exception:
-                LOGGER.debug(
-                    "Could not parse accesscodecrc token for %s: %r",
-                    self.device_id,
-                    stripped,
-                )
-
-        return slots
-
-    def _parse_access_code_bitmap(
-        self, raw: Any, max_slots: int
-    ) -> dict[int, AccessCodeSlotData]:
-        """Parse hex-encoded bitmap for slot occupancy.
-
-        Each bit position represents a slot. Bit=1 means occupied.
-        """
-        if raw is None:
-            return {}
-
-        try:
-            if isinstance(raw, str):
-                bitmap = int(raw, 16)
-            elif isinstance(raw, int):
-                bitmap = raw
-            else:
-                LOGGER.debug(
-                    "Unexpected bitmap type for %s: %s (%r)",
-                    self.device_id,
-                    type(raw).__name__,
-                    raw,
-                )
-                return {}
-        except (ValueError, TypeError):
-            LOGGER.debug(
-                "Could not parse access code bitmap for %s: %r",
-                self.device_id,
-                raw,
-            )
-            return {}
-
-        slots: dict[int, AccessCodeSlotData] = {}
-        for i in range(max_slots):
-            if bitmap & (1 << i):
-                slots[i] = AccessCodeSlotData(
-                    slot=i,
-                    occupied=True,
-                    crc_token=None,
-                    raw_data=str(raw),
-                )
-
-        return slots
-
     def _parse_access_code_by_index(self, raw: Any) -> dict[int, AccessCodeSlotData]:
-        """Parse accesscodebyindex field for per-slot data.
-
-        Format is unknown — try JSON object, JSON array, and CSV.
-        Log the raw value at debug level to help reverse-engineer the format.
-        """
+        """Parse legacy structured slot data; binary replies use explicit discovery."""
         if not raw:
             return {}
-
-        LOGGER.debug(
-            "accesscodebyindex raw value for %s (type=%s): %r",
-            self.device_id,
-            type(raw).__name__,
-            raw,
-        )
-
-        # Attempt 1: JSON object {"0": {...}, "1": {...}}
-        if isinstance(raw, dict):
-            return self._parse_abi_dict(raw)
-
         if isinstance(raw, str):
             raw = raw.strip()
-            # Attempt 2: JSON string
+            if not raw.startswith(("{", "[")):
+                return {}
             try:
-                parsed = json.loads(raw)
-                if isinstance(parsed, dict):
-                    return self._parse_abi_dict(parsed)
-                if isinstance(parsed, list):
-                    return self._parse_abi_list(parsed)
+                raw = json.loads(raw)
             except (json.JSONDecodeError, ValueError):
-                pass
-
-            # Attempt 3: CSV — log and skip for now
-            LOGGER.debug(
-                "Could not parse accesscodebyindex as JSON for %s: %r",
-                self.device_id,
-                raw[:200],
-            )
-
+                LOGGER.debug(
+                    "Unsupported structured accesscodebyindex data for %s",
+                    self.device_id,
+                )
+                return {}
+        if isinstance(raw, dict):
+            return self._parse_abi_dict(raw)
+        if isinstance(raw, list):
+            return self._parse_abi_list(raw)
         return {}
 
     def _parse_abi_dict(self, data: dict) -> dict[int, AccessCodeSlotData]:
@@ -952,29 +842,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def _discover_device_slots(
         self, info: dict[str, Any]
     ) -> dict[int, AccessCodeSlotData]:
-        """Discover occupied slots from all device info fields.
-
-        Merges data from multiple sources. CRC data takes precedence for
-        crc_token values; bitmap data fills in gaps.
-        """
-        slots: dict[int, AccessCodeSlotData] = {}
-
-        # Merge: bitmap → crc → index (increasing specificity)
-        bitmap_64 = self._parse_access_code_bitmap(
-            info.get(_KEY_ACCESS_CODE_64), max_slots=64
-        )
-        bitmap_8 = self._parse_access_code_bitmap(
-            info.get(_KEY_ACCESS_CODE_8), max_slots=8
-        )
-        crc_slots = self._parse_access_code_crc(info.get(_KEY_ACCESS_CODE_CRC))
-        index_slots = self._parse_access_code_by_index(
-            info.get(_KEY_ACCESS_CODE_BY_INDEX)
-        )
-
-        slots.update(bitmap_64)
-        slots.update(bitmap_8)
-        slots.update(crc_slots)
-        slots.update(index_slots)
+        """Read structured slot data without interpreting opaque checksums."""
+        slots = self._parse_access_code_by_index(info.get(_KEY_ACCESS_CODE_BY_INDEX))
 
         if slots:
             LOGGER.debug(
@@ -986,29 +855,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
 
         return slots
 
-    def _log_access_code_fields(self, info: dict[str, Any]) -> None:
-        """Log raw access code fields for debugging (on value change only)."""
-        fields = [
-            _KEY_ACCESS_CODE_CRC,
-            _KEY_ACCESS_CODE_64,
-            _KEY_ACCESS_CODE_8,
-            _KEY_ACCESS_CODE_BY_INDEX,
-        ]
-        for ac_field in fields:
-            value = info.get(ac_field)
-            if value is not None:
-                cache_key = f"_last_{ac_field}"
-                last_value = getattr(self, cache_key, None)
-                if value != last_value:
-                    LOGGER.debug(
-                        "Access code field '%s' for %s (type=%s): %r",
-                        ac_field,
-                        self.device_id,
-                        type(value).__name__,
-                        str(value)[:500],
-                    )
-                    setattr(self, cache_key, value)
-
     # -------------------------------------------------------------------------
     # Access Code Websocket Handlers
     # -------------------------------------------------------------------------
@@ -1017,14 +863,20 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Process lockmqresponse field from websocket event."""
         if not raw:
             return
+        if (
+            isinstance(raw, str)
+            and raw.count(",") == 2
+            and raw.rsplit(",", 1)[1].strip().upper() in {"1B", "21", "23"}
+        ):
+            # Diagnostic commands are handled by token-correlated capture listeners.
+            return
 
         try:
             parsed = parse_lock_mq_response(raw)
         except Exception:
             LOGGER.debug(
-                "Could not parse lockmqresponse for %s: %r",
+                "Could not parse lockmqresponse for %s",
                 self.device_id,
-                raw,
             )
             return
 
@@ -1071,17 +923,15 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             parsed = parse_single_access_code_crc(raw)
         except Exception:
             LOGGER.debug(
-                "Could not parse singleAccessCodeCrc for %s: %r",
+                "Could not parse singleAccessCodeCrc for %s",
                 self.device_id,
-                raw,
             )
             return
 
         LOGGER.debug(
-            "Single access code CRC for %s: slot=%s crc_token=%s",
+            "Single access code CRC for %s: slot=%s",
             self.device_id,
             parsed.slot_index,
-            parsed.crc_token,
         )
 
         if parsed.slot_index is not None:
