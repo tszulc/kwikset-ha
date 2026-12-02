@@ -18,7 +18,7 @@ async def test_delete_uses_app_tlv8_envelope(
     hass: HomeAssistant, mock_api: MagicMock, mock_config_entry: MagicMock, slot: int
 ) -> None:
     co = KwiksetDeviceDataUpdateCoordinator(
-        hass, mock_api, MOCK_DEVICE_ID, "Test lock", 30, mock_config_entry
+        hass, mock_api, MOCK_DEVICE_ID, "Test lock", 30, config_entry=mock_config_entry
     )
     ack = {"data": [{"token": "request-token"}]}
     mock_api._request = AsyncMock(return_value=ack)
@@ -38,7 +38,7 @@ async def test_invalid_delete_slot_never_reaches_cloud(
     hass: HomeAssistant, mock_api: MagicMock, mock_config_entry: MagicMock, slot: int
 ) -> None:
     co = KwiksetDeviceDataUpdateCoordinator(
-        hass, mock_api, MOCK_DEVICE_ID, "Test lock", 30, mock_config_entry
+        hass, mock_api, MOCK_DEVICE_ID, "Test lock", 30, config_entry=mock_config_entry
     )
     mock_api._request = AsyncMock()
     with pytest.raises(ValueError, match="bytes must be in range"):

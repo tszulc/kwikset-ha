@@ -156,6 +156,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         device_id: str,
         device_name: str,
         update_interval: int,
+        *,
         config_entry: KwiksetConfigEntry,
         access_code_store: Store | None = None,
         access_code_data: dict[str, dict[str, Any]] | None = None,
