@@ -89,7 +89,7 @@ class KwiksetSensorEntityDescription(
 
     Attributes:
         value_fn: Callable that takes a coordinator and returns the sensor value.
-            Returns int | None for battery percentage.
+            Returns a number, text, or None for unknown metadata.
 
     Example:
         KwiksetSensorEntityDescription(
@@ -100,7 +100,7 @@ class KwiksetSensorEntityDescription(
 
     """
 
-    value_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], int | None]
+    value_fn: Callable[[KwiksetDeviceDataUpdateCoordinator], int | str | None]
 
 
 class KwiksetHistorySensorEntityDescription(
@@ -132,6 +132,12 @@ SENSOR_DESCRIPTIONS: tuple[KwiksetSensorEntityDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda coordinator: coordinator.battery_percentage,
+    ),
+    KwiksetSensorEntityDescription(
+        key="sku",
+        translation_key="sku",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=lambda coordinator: coordinator.sku,
     ),
 )
 

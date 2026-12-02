@@ -608,9 +608,22 @@ personal information.
 
 ### Cloud device and home diagnostics
 
+The SKU diagnostic sensor reads `sku` from the normal device-info response.
+The Firmware update available binary sensor uses `firmwareupdateavailable` and
+is created for locks that report a recognized availability flag at setup. Both
+refresh through existing device polling and become unknown when their fields
+are absent. The installed firmware remains in the device's information panel.
+These entities do not query the separate SKU catalog or firmware bundle API and
+do not offer firmware installation.
+
 These on-demand GET actions return the cloud JSON unchanged. They do not update
 sensors, change lock configuration, or start firmware updates. Endpoints were
 identified in the Weiser app and still need validation against each lock/account.
+The firmware query retrieves a bundle download URL, which may match the installed
+version; it does not establish that a newer update exists. Treat its signed URL
+as a temporary download credential and redact the query string before sharing.
+The separate product/SKU action remains available for diagnostics even if the
+vendor catalog returns `SKU_NOT_FOUND` for a lock with a known SKU.
 Reload the integration after installing an update to register new actions.
 
 | Action | Target field | GET path (under `/prod_v1/`) |

@@ -625,6 +625,24 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         return self._get_value("firmware_version", _KEY_FIRMWARE)
 
     @property
+    def sku(self) -> str | None:
+        """Read the product SKU without the separate cloud catalog lookup."""
+        value = self._device_info.get("sku")
+        return (
+            value
+            if isinstance(value, str) and value and value.lower() != "null"
+            else None
+        )
+
+    @property
+    def firmware_update_available(self) -> bool | None:
+        """Report the vendor's availability flag, preserving unknown values."""
+        value = self._device_info.get("firmwareupdateavailable")
+        return {"true": True, "false": False, "1": True, "0": False}.get(
+            str(value).lower()
+        )
+
+    @property
     def serial_number(self) -> str:
         """Return serial number."""
         return self._get_value("serial_number", _KEY_SERIAL)

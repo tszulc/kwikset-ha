@@ -143,6 +143,14 @@ available, and product ID 22 uses the product-variant branch. Successful live
 requests with these headers still need validation. The implementation does not
 fabricate phone headers, add secondary authorization, or change other actions.
 
+The subsequent live test succeeded for firmware information after adding those
+headers, returning a signed download URL for bundle `04.01.94.12`, matching the
+reported installed version. This confirms bundle retrieval works for the tested
+lock, not that a newer update exists. The update-status response remained empty,
+and product/SKU still returned `SKU_NOT_FOUND` on both hosts. Device information
+already supplies the SKU and explicit firmware-availability flag; normal metadata
+entities use those fields instead. Signed download query strings are not retained.
+
 ## APK source locations
 
 Paths below are relative to JADX's `sources/` output; extracted APK and Java
