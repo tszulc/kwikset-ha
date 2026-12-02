@@ -30,6 +30,7 @@ from custom_components.kwikset.services import _access_code_query_error_detail
     ],
 )
 @pytest.mark.parametrize("raw_level", [logging.NOTSET, logging.DEBUG, logging.WARNING])
+@pytest.mark.parametrize("use_app_endpoint", [False, True])
 @pytest.mark.parametrize(
     ("status", "response_kind"), [(200, "json"), (400, "json"), (400, "text")]
 )
@@ -44,6 +45,7 @@ async def test_cloud_error_capture(
     method: str,
     path: str,
     raw_level: int,
+    use_app_endpoint: bool,
     status: int,
     response_kind: str,
 ) -> None:
@@ -65,11 +67,16 @@ async def test_cloud_error_capture(
         return web.json_response(response, status=status)
 
     app = web.Application()
-    app.router.add_get(f"/prod_v1/{path}", respond)
+    prefix = "/app" if use_app_endpoint else "/prod_v1"
+    app.router.add_get(f"{prefix}/{path}", respond)
     server = await aiohttp_server(app)
     monkeypatch.setattr(
         "custom_components.kwikset.device.API_BASE_URL",
         str(server.make_url("/")).rstrip("/"),
+    )
+    monkeypatch.setattr(
+        "custom_components.kwikset.device.APP_API_BASE_URL",
+        str(server.make_url("/app")),
     )
     monkeypatch.setattr("custom_components.kwikset.device.RETRY_DELAY_SECONDS", 0)
     caplog.set_level(logging.DEBUG, logger="custom_components.kwikset")
@@ -95,11 +102,14 @@ async def test_cloud_error_capture(
         )
         if status == 400:
             with pytest.raises(HomeAssistantError) as exc_info:
-                await getattr(coordinator, method)()
+                await getattr(coordinator, method)(use_app_endpoint=use_app_endpoint)
             if response_kind == "json":
                 assert _access_code_query_error_detail(exc_info.value) == "HTTP 400"
         else:
-            assert await getattr(coordinator, method)() == response
+            assert (
+                await getattr(coordinator, method)(use_app_endpoint=use_app_endpoint)
+                == response
+            )
 
     should_capture = status == 400 and raw_level == logging.DEBUG
     assert ("Missing x-fw-ver" in caplog.text) == should_capture
@@ -107,6 +117,7 @@ async def test_cloud_error_capture(
     if should_capture:
         assert "<REDACTED>" in caplog.text
         assert "HTTP 400" in caplog.text
+        assert "on 127.0.0.1" in caplog.text
         if response_kind == "text":
             assert "[truncated]" in caplog.text
             assert "private-tail" not in caplog.text

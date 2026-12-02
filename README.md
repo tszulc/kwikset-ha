@@ -629,6 +629,26 @@ or starting account-wide reauthentication. Responses may contain personal or
 sensitive data; redact these values before sharing. Requests use the integration's
 existing API host; live compatibility and response schemas remain unverified.
 
+For `get_firmware_info` and `get_product_info`, the optional
+`use_app_endpoint: true` flag queries the APK's
+`https://app-endpoint.prod.kwikset.com/` host for that request only. It defaults
+to `false`. The app host uses the same route without the `/prod_v1/` prefix;
+authentication and request headers are otherwise identical. Compare each action
+with the flag off and on, using the same device:
+
+```yaml
+action: kwikset.get_firmware_info
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  use_app_endpoint: true
+```
+
+Repeat with `kwikset.get_product_info`. Enable the
+[temporary error capture](#temporary-raw-websocket-and-http-error-logging) to
+compare detailed error bodies from both hosts. Record which flag value produced
+each result. This comparison does not change the integration's API host or lock
+settings.
+
 Home feature support sends the required `x-app-ver: 2.12.0` and
 `x-platform: android` compatibility headers verified in the Weiser APK. It reads
 the account's `brandname` to send `x-app-name: Weiser` or `Kwikset` (the default
@@ -911,7 +931,7 @@ logger must be explicitly set to `debug`.
 The same opt-in also captures HTTP error response bodies from
 `kwikset.get_firmware_info` and `kwikset.get_product_info`. Enable it, rerun the
 failing action, then look for `SENSITIVE cloud diagnostic error` in the HA logs.
-The entry contains the endpoint name, HTTP status, and up to 4096 characters
+The entry contains the endpoint name, API hostname, HTTP status, and up to 4096 characters
 of the response body; longer bodies are marked `[truncated]`. Non-JSON error
 responses are captured too. Existing retries may produce repeated entries.
 

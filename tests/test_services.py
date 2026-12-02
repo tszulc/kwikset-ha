@@ -1390,6 +1390,54 @@ async def test_home_feature_support_app_headers(
     )
 
 
+@pytest.mark.parametrize(
+    ("service", "path"),
+    [
+        ("get_firmware_info", "devices_v2/device_123/firmware"),
+        ("get_product_info", "devices/device_123/productsku"),
+    ],
+)
+@pytest.mark.parametrize("use_app_endpoint", [None, False, True])
+async def test_cloud_diagnostic_endpoint_selection(
+    *,
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    service: str,
+    path: str,
+    use_app_endpoint: bool | None,
+) -> None:
+    """Select only the requested diagnostic host and preserve default requests."""
+    device_id, _ = await _setup_entry_with_device(hass, mock_api)
+    response = {"data": [{"test": "value"}]}
+    mock_api._request = AsyncMock(return_value=response)
+    fields = {"device_id": device_id}
+    if use_app_endpoint is not None:
+        fields["use_app_endpoint"] = use_app_endpoint
+    result = await hass.services.async_call(
+        DOMAIN, service, fields, blocking=True, return_response=True
+    )
+    assert result == response
+    base = (
+        "https://app-endpoint.prod.kwikset.com"
+        if use_app_endpoint
+        else "https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1"
+    )
+    mock_api._request.assert_awaited_once_with("get", f"{base}/{path}")
+    if use_app_endpoint:
+        mock_api._request.reset_mock()
+        await hass.services.async_call(
+            DOMAIN,
+            service,
+            {"device_id": device_id},
+            blocking=True,
+            return_response=True,
+        )
+        mock_api._request.assert_awaited_once_with(
+            "get",
+            f"https://ynk95r1v52.execute-api.us-east-1.amazonaws.com/prod_v1/{path}",
+        )
+
+
 @pytest.mark.parametrize(("service", "path", "target_field"), CLOUD_DIAGNOSTIC_QUERIES)
 class TestCloudDiagnostics:
     """Cloud diagnostics preserve vendor responses and local state."""

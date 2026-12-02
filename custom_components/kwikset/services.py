@@ -853,6 +853,10 @@ SERVICE_LIST_ACCESS_CODES_SCHEMA = vol.Schema(
     }
 )
 
+SERVICE_CLOUD_DIAGNOSTIC_SCHEMA = SERVICE_LIST_ACCESS_CODES_SCHEMA.extend(
+    {vol.Optional("use_app_endpoint", default=False): cv.boolean}
+)
+
 SERVICE_GET_ACCESS_CODE_STATUS_SCHEMA = vol.Schema(
     {
         vol.Required("device_id"): cv.string,
@@ -1082,7 +1086,9 @@ async def async_handle_get_firmware_info(
     """Return the raw cloud response for firmware information."""
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
-        return await coordinator.get_firmware_info()
+        return await coordinator.get_firmware_info(
+            use_app_endpoint=call.data["use_app_endpoint"]
+        )
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
@@ -1133,7 +1139,9 @@ async def async_handle_get_product_info(
     """Return the raw cloud response for product/sku information."""
     coordinator = _resolve_coordinator(hass, call.data["device_id"])
     try:
-        return await coordinator.get_product_info()
+        return await coordinator.get_product_info(
+            use_app_endpoint=call.data["use_app_endpoint"]
+        )
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
@@ -1409,7 +1417,7 @@ _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
     ),
     (
         SERVICE_GET_PRODUCT_INFO,
-        SERVICE_LIST_ACCESS_CODES_SCHEMA,
+        SERVICE_CLOUD_DIAGNOSTIC_SCHEMA,
         async_handle_get_product_info,
         SupportsResponse.ONLY,
     ),
@@ -1427,7 +1435,7 @@ _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
     ),
     (
         SERVICE_GET_FIRMWARE_INFO,
-        SERVICE_LIST_ACCESS_CODES_SCHEMA,
+        SERVICE_CLOUD_DIAGNOSTIC_SCHEMA,
         async_handle_get_firmware_info,
         SupportsResponse.ONLY,
     ),
