@@ -57,7 +57,7 @@ async def test_real_firmware_post(
         api = API(websession=session, id_token=token)
         monkeypatch.setattr(api, "async_check_token", AsyncMock())
         coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass, api, "lock-id", "Test lock", 30, mock_config_entry
+            hass, api, "lock-id", "Test lock", 30, config_entry=mock_config_entry
         )
         coordinator._device_info = {**MOCK_DEVICE_INFO, "firmwareupdateavailable": True}
         if status < 300:

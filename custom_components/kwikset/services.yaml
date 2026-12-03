@@ -759,3 +759,281 @@ set_autolock:
               label: "10 minutes"
             - value: "1500"
               label: "25 minutes"
+
+set_double_tap_locking:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    payload:
+      required: true
+      selector:
+        object:
+
+set_brightness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    payload:
+      required: true
+      selector:
+        object:
+
+set_secure_mode:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    payload:
+      required: true
+      selector:
+        object:
+
+set_automatic_update_settings:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    payload:
+      required: true
+      selector:
+        object:
+
+get_device_notifications:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+set_device_notifications:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    payload:
+      required: true
+      selector:
+        object:
+
+get_in_app_notifications:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+get_device_logs:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+get_device_history:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    top:
+      default: 200
+      selector:
+        number:
+          min: 1
+          mode: box
+
+get_home_history:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+get_home_history_v2:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+clear_in_app_notification:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    notification_id:
+      required: true
+      selector:
+        text:
+
+clear_in_app_notifications:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+get_device_metadata_v1:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+get_home_devices_v2:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+set_cloud_attributes:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    payload:
+      required: true
+      selector:
+        object:
+
+check_device_name:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+    query:
+      required: true
+      selector:
+        object:
+
+clear_device_logs:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+clear_device_history:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
+
+clear_device_history_v2:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: kwikset
+    use_app_endpoint:
+      default: false
+      selector:
+        boolean:
