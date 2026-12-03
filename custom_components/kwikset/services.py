@@ -57,7 +57,6 @@ from .const import SCHEDULE_TYPE_WEEKLY
 from .const import SERVICE_CHECK_DEVICE_NAME
 from .const import SERVICE_CLEAR_DEVICE_HISTORY
 from .const import SERVICE_CLEAR_DEVICE_HISTORY_V2
-from .const import SERVICE_CLEAR_DEVICE_LOGS
 from .const import SERVICE_CLEAR_IN_APP_NOTIFICATION
 from .const import SERVICE_CLEAR_IN_APP_NOTIFICATIONS
 from .const import SERVICE_CREATE_ACCESS_CODE
@@ -76,7 +75,6 @@ from .const import SERVICE_GET_ACCESS_CODE_STATUS
 from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS
 from .const import SERVICE_GET_DEVICE_HISTORY
-from .const import SERVICE_GET_DEVICE_LOGS
 from .const import SERVICE_GET_DEVICE_METADATA_V1
 from .const import SERVICE_GET_DEVICE_NOTIFICATIONS
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
@@ -159,7 +157,6 @@ _TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
         "users/me/inappnotifications",
         "config_entry_id",
     ),
-    SERVICE_GET_DEVICE_LOGS: ("get", "logs/devices/{id}", "device_id"),
     SERVICE_GET_DEVICE_HISTORY: ("get", "devices_v4/{id}/history_v4", "device_id"),
     SERVICE_GET_HOME_HISTORY: ("get", "homes/{id}/history", "config_entry_id"),
     SERVICE_GET_HOME_HISTORY_V2: ("get", "homes/{id}/history_v2", "config_entry_id"),
@@ -181,9 +178,19 @@ _TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
         "device_id",
     ),
     SERVICE_CHECK_DEVICE_NAME: ("get", "devices/checkdevicename", "config_entry_id"),
-    SERVICE_CLEAR_DEVICE_LOGS: ("delete", "logs/devices/{id}", "device_id"),
     SERVICE_CLEAR_DEVICE_HISTORY: ("delete", "devices/{id}/history", "device_id"),
     SERVICE_CLEAR_DEVICE_HISTORY_V2: ("delete", "devices/{id}/history_v2", "device_id"),
+}
+
+_HOME_HISTORY_QUERY_FIELDS = dict.fromkeys(
+    ("startkey", "top", "fromdate", "toDate", "filter", "orderby"), cv.string
+)
+_TEST_QUERY_FIELDS: dict[str, dict[str, Any]] = {
+    SERVICE_GET_IN_APP_NOTIFICATIONS: dict.fromkeys(
+        ("top", "startkey", "filter", "orderBy"), cv.string
+    ),
+    SERVICE_GET_HOME_HISTORY: _HOME_HISTORY_QUERY_FIELDS,
+    SERVICE_GET_HOME_HISTORY_V2: _HOME_HISTORY_QUERY_FIELDS,
 }
 
 
@@ -196,6 +203,13 @@ def _test_endpoint_schema(action: str) -> vol.Schema:
     }
     if method == "patch":
         fields[vol.Required("payload")] = dict
+    if action in _TEST_QUERY_FIELDS:
+        fields[vol.Optional("query", default=dict)] = vol.Schema(
+            {
+                vol.Optional(key): validator
+                for key, validator in _TEST_QUERY_FIELDS[action].items()
+            }
+        )
     if action == SERVICE_GET_DEVICE_HISTORY:
         fields[vol.Optional("top", default=200)] = vol.All(
             cv.positive_int, vol.Range(min=1)
@@ -1541,7 +1555,7 @@ async def async_handle_test_endpoint(
             kwargs = {"json": call.data["payload"]} if method == "patch" else {}
             if call.service == SERVICE_GET_DEVICE_HISTORY:
                 kwargs["params"] = {"top": call.data["top"]}
-            elif call.service == SERVICE_CHECK_DEVICE_NAME:
+            elif call.data.get("query"):
                 kwargs["params"] = call.data["query"]
             # Bypass the library helper's automatic retries and JSON-only replies.
             async with client.websession.request(
@@ -1567,7 +1581,11 @@ async def async_handle_test_endpoint(
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key="test_endpoint_failed",
+            translation_key=(
+                "test_endpoint_read_failed"
+                if method == "get"
+                else "test_endpoint_failed"
+            ),
             translation_placeholders={
                 "error_detail": _access_code_query_error_detail(err)
             },

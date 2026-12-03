@@ -575,7 +575,7 @@
                 },
                 "payload": {
                     "name": "JSON payload",
-                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                    "description": "APK model: doubletapstatus is the string \"true\" or \"false\", not a JSON boolean. No application caller or live validation was established for this route."
                 }
             }
         },
@@ -593,7 +593,7 @@
                 },
                 "payload": {
                     "name": "JSON payload",
-                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                    "description": "APK lock-cloud model: brightness is an integer; the cloud caller uses Dim=0, Normal=1, Bright=2. Live model support still needs validation."
                 }
             }
         },
@@ -611,7 +611,7 @@
                 },
                 "payload": {
                     "name": "JSON payload",
-                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                    "description": "APK model and caller: securemode is the string \"true\" or \"false\", not a JSON boolean. Live access behavior and model support remain unverified."
                 }
             }
         },
@@ -629,7 +629,7 @@
                 },
                 "payload": {
                     "name": "JSON payload",
-                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                    "description": "APK model: otauenabledmode (integer, 0 manual / 1 automatic) and otauautostarttime (integer selected 24-hour clock hour). Timezone interpretation and live behavior remain unverified."
                 }
             }
         },
@@ -661,7 +661,7 @@
                 },
                 "payload": {
                     "name": "JSON payload",
-                    "description": "Explicit JSON object to send unchanged. APK request fields have not been established; do not assume enabled or brightness field names or ranges."
+                    "description": "APK model: LockNotification and UnlockNotification are both required objects mapping case-sensitive method names to JSON booleans (for example Keypad, Manual, Remote). Preserve the full current preference maps."
                 }
             }
         },
@@ -676,20 +676,10 @@
                 "use_app_endpoint": {
                     "name": "Use app endpoint",
                     "description": "Use the mobile app API host for this request only. Defaults to false."
-                }
-            }
-        },
-        "get_device_logs": {
-            "name": "Get device logs (experimental)",
-            "description": "Query the APK-declared device-log route once. Its API host, response fields, and model support are unverified. Returns HTTP status and the raw body; does not clear logs.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
                 },
-                "use_app_endpoint": {
-                    "name": "Use app endpoint",
-                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                "query": {
+                    "name": "Query parameters",
+                    "description": "Optional APK-declared string query parameters: top, startkey, filter, orderBy (case-sensitive). No defaults are inferred; the GET has no body. Their values and a working live request remain unverified."
                 }
             }
         },
@@ -722,6 +712,10 @@
                 "use_app_endpoint": {
                     "name": "Use app endpoint",
                     "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "query": {
+                    "name": "Query parameters",
+                    "description": "Optional APK-declared string query parameters: startkey, top, fromdate, toDate, filter, orderby (case-sensitive). No defaults are inferred. Filter/date syntax remains unverified."
                 }
             }
         },
@@ -736,6 +730,10 @@
                 "use_app_endpoint": {
                     "name": "Use app endpoint",
                     "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "query": {
+                    "name": "Query parameters",
+                    "description": "Optional APK-declared string query parameters: startkey, top, fromdate, toDate, filter, orderby (case-sensitive). No defaults are inferred. Filter/date syntax remains unverified."
                 }
             }
         },
@@ -801,7 +799,7 @@
         },
         "set_cloud_attributes": {
             "name": "Set cloud attributes (experimental)",
-            "description": "Send an explicit JSON object once to the APK thing-attributes route. Fields, effects, and support are unverified. This changes real cloud/device attributes; no retries or device confirmation. Returns HTTP status and the raw response.",
+            "description": "Send firmware/hardware metadata once to the APK thing-attributes route. Its model contains firmwareversion (string) and hardwarevariant (integer). The exact revision source and live effects remain unverified; no retries or device confirmation.",
             "fields": {
                 "device_id": {
                     "name": "Device",
@@ -813,13 +811,13 @@
                 },
                 "payload": {
                     "name": "JSON payload",
-                    "description": "Explicit JSON object to send unchanged. Attribute field names, value ranges, and effects have not been established."
+                    "description": "Explicit JSON object with firmwareversion (string) and hardwarevariant (integer), verified from the APK serializer. Do not fabricate metadata or assume firmwareversion means the bundle version."
                 }
             }
         },
         "check_device_name": {
             "name": "Check device name (experimental)",
-            "description": "Query the APK name-check route once with explicit query parameters. Parameter names and required home context are unverified; the config entry selects credentials only. Returns HTTP status and the raw response, without interpreting availability.",
+            "description": "Query the APK name-check route once with devicename in the query object. The config entry selects credentials; the APK declares no home query parameter. Returns HTTP status and the raw response.",
             "fields": {
                 "config_entry_id": {
                     "name": "Config entry",
@@ -831,21 +829,7 @@
                 },
                 "query": {
                     "name": "Query parameters",
-                    "description": "Nonempty object of parameter names and string values, sent as URL-encoded query parameters. Use app-verified field names and required home/name values; these have not been reconstructed."
-                }
-            }
-        },
-        "clear_device_logs": {
-            "name": "Clear device logs (experimental)",
-            "description": "Send one bodyless DELETE to the APK device-log route. This can irreversibly remove vendor logs; its host, effects, and support remain unverified. No retries or redirects. Returns HTTP status and the raw response without clearing HA logs.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "use_app_endpoint": {
-                    "name": "Use app endpoint",
-                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                    "description": "Nonempty object of string query parameters. The APK uses devicename (for example, {\"devicename\": \"Front Door\"}); the response includes data[].isdevicenamexists. Live behavior still needs validation."
                 }
             }
         },
@@ -1260,6 +1244,9 @@
         },
         "test_endpoint_failed": {
             "message": "Experimental endpoint request failed ({error_detail}). A write may have reached the device; check the app before retrying."
+        },
+        "test_endpoint_read_failed": {
+            "message": "Experimental read request failed ({error_detail})."
         }
     },
     "issues": {

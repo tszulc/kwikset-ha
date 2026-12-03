@@ -29,7 +29,6 @@ ENDPOINTS = [
     ("get_device_notifications", "GET", "devices/lock-id/devicenotification"),
     ("set_device_notifications", "PATCH", "devices/lock-id/devicenotification"),
     ("get_in_app_notifications", "GET", "users/me/inappnotifications"),
-    ("get_device_logs", "GET", "logs/devices/lock-id"),
     ("get_device_history", "GET", "devices_v4/lock-id/history_v4"),
     ("get_home_history", "GET", "homes/home-id/history"),
     ("get_home_history_v2", "GET", "homes/home-id/history_v2"),
@@ -43,7 +42,6 @@ ENDPOINTS = [
     ("get_home_devices_v2", "GET", "homes_v2/home-id/devices"),
     ("set_cloud_attributes", "PATCH", "devices/lock-id/thing-attributes"),
     ("check_device_name", "GET", "devices/checkdevicename"),
-    ("clear_device_logs", "DELETE", "logs/devices/lock-id"),
     ("clear_device_history", "DELETE", "devices/lock-id/history"),
     ("clear_device_history_v2", "DELETE", "devices/lock-id/history_v2"),
 ]
@@ -58,7 +56,31 @@ CONFIG_ENTRY_ACTIONS = {
     "check_device_name",
 }
 
-NAME_QUERY = {"vendor_name": "Front Door & Garage", "vendor_home": "home-id"}
+NAME_QUERY = {"devicename": "Front Door & Garage"}
+OPTIONAL_QUERIES = {
+    "get_in_app_notifications": {
+        "top": "10",
+        "startkey": "cursor&value",
+        "filter": "vendor-filter",
+        "orderBy": "desc",
+    },
+    "get_home_history": {
+        "startkey": "cursor&value",
+        "top": "10",
+        "fromdate": "from-value",
+        "toDate": "to-value",
+        "filter": "vendor-filter",
+        "orderby": "desc",
+    },
+    "get_home_history_v2": {
+        "startkey": "cursor&value",
+        "top": "10",
+        "fromdate": "from-value",
+        "toDate": "to-value",
+        "filter": "vendor-filter",
+        "orderby": "desc",
+    },
+}
 
 
 @pytest.mark.parametrize(("action", "method", "path"), ENDPOINTS)
@@ -91,7 +113,7 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
             if action == "get_device_history"
             else NAME_QUERY
             if action == "check_device_name"
-            else {}
+            else OPTIONAL_QUERIES.get(action, {})
         )
         if method == "PATCH":
             assert await request.json() == payload
@@ -142,6 +164,8 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
             fields["top"] = 17
         if action == "check_device_name":
             fields["query"] = deepcopy(NAME_QUERY)
+        if action in OPTIONAL_QUERIES:
+            fields["query"] = deepcopy(OPTIONAL_QUERIES[action])
         result = await hass.services.async_call(
             "kwikset", action, fields, blocking=True, return_response=True
         )
@@ -179,9 +203,10 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
     [
         ("set_brightness", "/prod_v1/devices/lock-id/brightness"),
         ("clear_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
-        ("clear_device_logs", "/prod_v1/logs/devices/lock-id"),
         ("clear_device_history", "/prod_v1/devices/lock-id/history"),
         ("clear_device_history_v2", "/prod_v1/devices/lock-id/history_v2"),
+        ("get_device_metadata_v1", "/prod_v1/devices/lock-id"),
+        ("get_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
     ],
 )
 async def test_response_formats_and_failures(
@@ -251,6 +276,11 @@ async def test_response_formats_and_failures(
             assert caught.value.translation_placeholders == {
                 "error_detail": f"HTTP {status}"
             }
+            assert caught.value.translation_key == (
+                "test_endpoint_read_failed"
+                if action.startswith("get_")
+                else "test_endpoint_failed"
+            )
             assert "private-error-payload" not in str(caught.value)
             coordinator._raise_auth_failed.assert_not_called()
         assert requests == [path]
@@ -262,7 +292,6 @@ async def test_response_formats_and_failures(
     [
         "set_secure_mode",
         "clear_in_app_notifications",
-        "clear_device_logs",
         "clear_device_history",
         "clear_device_history_v2",
     ],
@@ -425,3 +454,25 @@ def test_invalid_name_check_query(query):
     schema = _test_endpoint_schema("check_device_name")
     with pytest.raises(vol.Invalid):
         schema({"config_entry_id": "ha-target", "query": query})
+
+
+@pytest.mark.parametrize("action", list(OPTIONAL_QUERIES))
+def test_optional_query_defaults_preserve_existing_reads(action):
+    schema = _test_endpoint_schema(action)
+    assert schema({"config_entry_id": "ha-target"})["query"] == {}
+    assert schema({"config_entry_id": "ha-target", "query": {}})["query"] == {}
+
+
+@pytest.mark.parametrize(
+    ("action", "query"),
+    [
+        ("get_in_app_notifications", {"orderby": "desc"}),
+        ("get_in_app_notifications", {"filter": {}}),
+        ("get_home_history", {"orderBy": "desc"}),
+        ("get_home_history_v2", {"todate": "value"}),
+        ("get_home_history_v2", {"top": []}),
+    ],
+)
+def test_optional_queries_reject_unknown_keys_and_wrong_types(action, query):
+    with pytest.raises(vol.Invalid):
+        _test_endpoint_schema(action)({"config_entry_id": "ha-target", "query": query})

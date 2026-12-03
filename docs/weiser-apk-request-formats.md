@@ -214,3 +214,169 @@ The corresponding thin request call sites are `cs/b1.java` (firmware),
 `xs/i.java` (update status), `cs/h1.java` (home feature support), and
 `cs/n1.java` / `zr/l.java` (product/SKU). They pass the ID to the Retrofit
 method without adding a body or query parameters.
+
+## Additional action request formats (2026-12-02)
+
+A second authorized USB pull of the installed Weiser 2.12.0-weiser (58) APK
+matched the SHA-256 above. The findings below come from Retrofit declarations,
+Kotlin serialization descriptors, and the named call sites, not an HTTP capture.
+No app-private account/cache data or credentials were read, and no lock commands,
+settings changes, or cleanup requests were sent. These findings establish the
+app's formats, not acceptance by every account/model/firmware.
+
+### PATCH bodies
+
+The following fields belong directly in the action's `payload` object. Do not
+include the GET response's `data` envelope or list. All listed model fields are
+required by their serializers. The diagnostic actions continue to pass payloads
+through unchanged; they do not coerce booleans or restrict them to these models.
+
+| Action | APK request body | Evidence and limits |
+| --- | --- | --- |
+| `set_double_tap_locking` | `{"doubletapstatus": "true"}` or `"false"` | `DoubleTapEnabledRequest` uses `BooleanType`, whose enum serializes as strings `"true"`, `"false"`, or `""`. No application caller was found in the decompiled source; neither that absence nor the declaration establishes live support. |
+| `set_brightness` | `{"brightness": 1}` | Integer. `cs/c2.java` uses the lock-cloud `Brightness` enum: Dim=0, Normal=1, Bright=2. The separate `BrightnessLevel` enum (10/30/50) is not used by this cloud caller. |
+| `set_secure_mode` | `{"securemode": "false"}` or `"true"` | String. `cs/o2.java` explicitly constructs the value with `String.valueOf(boolean)`. Device access effects remain unverified. |
+| `set_automatic_update_settings` | `{"otauenabledmode": 1, "otauautostarttime": 3}` | Both integers. `nt/d.java` defines manual=0, automatic=1. `tp/v0.java` passes the selected 24-hour clock hour through `mt/m.java`, `xs/q.java`, and `xs/p.java`; timezone interpretation and live scheduling remain unverified. |
+| `set_device_notifications` | `{"LockNotification": {...}, "UnlockNotification": {...}}` | Both fields are maps of case-sensitive strings to JSON booleans. Keep the full current maps. UI method names include Manual, Remote, Keypad, Fingerprint, and Auto; availability varies by model. |
+| `set_cloud_attributes` | `firmwareversion` (string), `hardwarevariant` (integer) | `ThingAttributesRequest` contains exactly these firmware/hardware metadata fields; `zr/d0.java` passes them to the API. The exact source/meaning of the revision string was not established, so do not substitute `firmwarebundleversion` or fabricate values. |
+
+For example, the notification model accepts this shape, matching the provided
+Halo Select read result. This is an example of the wire format, not a request
+sent during inspection; read and preserve the current settings before a test.
+
+```yaml
+action: kwikset.set_device_notifications
+data:
+  device_id: YOUR_HA_DEVICE_ID
+  payload:
+    LockNotification:
+      Keypad: true
+      Manual: false
+      Remote: true
+    UnlockNotification:
+      Keypad: true
+      Manual: false
+      Remote: true
+```
+
+### Name checking and read query parameters
+
+`checkLockNameExistInHome` declares only `@Query("devicename") String`. It has no
+home-ID parameter and no request body. The response model contains `data`, a list
+of items with boolean `isdevicenamexists`, and `total`. A successful response and
+its account/home scope still need live validation.
+
+```yaml
+action: kwikset.check_device_name
+data:
+  config_entry_id: YOUR_KWIKSET_CONFIG_ENTRY_ID
+  query:
+    devicename: Halo Select
+```
+
+Other GET declarations have these optional query parameters, with exact casing:
+
+| Action | Parameters and app types |
+| --- | --- |
+| `get_in_app_notifications` | `top`, `startkey`, `filter`, `orderBy`: strings |
+| `get_home_history`, `get_home_history_v2` | `startkey`, `top`, `fromdate`, `toDate`, `filter`, `orderby`: strings |
+| GDO log GET (excluded from HA actions) | `pageSize`, `recordId`: integers; recorded for the APK inventory only |
+
+The home-history default wrappers pass null for omitted parameters. No in-app
+notification caller/default values were found in the decompiled source. Date,
+filter, ordering syntax, and server limits remain unverified. These routes use
+bodyless GETs; adding a JSON body is not supported by their declarations.
+
+The notification and home-history actions accept an optional `query` object with
+their allowlisted keys and types. Omitting it or providing `{}` preserves the
+previous request. Only name checking requires a nonempty query. For example, a
+read-only pagination probe is:
+
+```yaml
+action: kwikset.get_in_app_notifications
+data:
+  config_entry_id: YOUR_KWIKSET_CONFIG_ENTRY_ID
+  use_app_endpoint: true
+  query:
+    top: '10'
+```
+
+This probe has not been sent to a live account and is not established as a fix
+for the reported 403. In-app notifications still uses the HHI `UserRestInterface`
+and shared authentication stack. The APK writes primary `Authorization` and
+`AuthorizationSecondary`; the integration supplies primary authorization only.
+Whether secondary authorization or other server requirements explain this
+endpoint's rejection remains unresolved.
+
+### Device logs are a GDO SDK route
+
+The previously obfuscated `si/i.java` interface is created as the garage-door
+history API in `vi/b.java`, alongside `DeviceRestApi` and `FirmwareRestApi` from
+`gdosdk`. `mk/g.java` supplies `ServerEnvironment.getGdoCloudUrl()` and the GDO AWS
+configuration. The production GDO base URL is
+`https://66foq2lg28.execute-api.us-east-1.amazonaws.com/prod_v1/`, with the GDO
+client's token manager and `GdoAuthInterceptor`.
+
+Its GET declares `pageSize` and `recordId`; its DELETE has only the device-ID path
+parameter. Both are bodyless. This route is not established as a source of Halo
+Select lock logs. The experimental `get_device_logs` and `clear_device_logs`
+actions were removed after this finding; the static inventory retains the
+declarations so they are not mistaken for Halo routes again. No GDO routing,
+account setup, credentials, or authorization flow has been added. The GDO client
+distinction is a concrete mismatch with the earlier requests, not proof of the
+exact server-side reason for their 403 responses.
+
+### Cleanup request shapes
+
+The history DELETE routes (`devices/{id}/history` and `/history_v2`), notification
+DELETE routes (`users/me/inappnotifications` and `/{id}`), and GDO log DELETE route
+have no body/query parameters in the inspected declarations. Notification deletion
+uses the response field `notificationid` as its path identifier. They all have
+`@NeedsAuth`. No deletion scope, reversibility, or successful live deletion was
+validated by this inspection.
+
+### Reported live read checks
+
+For the user's Halo Select, legacy device metadata, the alternate home-device
+list, device notification preferences, and per-lock history returned populated
+200 responses. The alternate list groups records under `halo.haloDevices` and
+`havasu.havDevices`. Per-lock history requested ten records and reported a total
+of 1522; this total is separate from the requested page size. Both home-history
+versions returned 200 with `data: []` and `total: 0`; that does not contradict the
+populated device history or establish that home history is unsupported.
+
+In-app notifications and device logs each returned 403 on both the integration's
+default host and the app HHI host. Changing hosts alone did not resolve either.
+No request with the newly exposed query parameters has yet been validated live.
+Diagnostic GET failures now use a read-specific error message; the write-uncertainty
+warning is retained for PATCH/DELETE failures only.
+
+### Additional source references
+
+All paths below are relative to the temporary JADX `sources/` directory:
+
+- `com/spectrum/sdk/interfaces/rest/device/DeviceRestInterface.java`
+- `com/spectrum/sdk/interfaces/rest/device/models/request/`:
+  `DoubleTapEnabledRequest`, `SetBrightnessLevelRequest`,
+  `SecureModeEnabledRequest`, `OtaSettingRequest`, `ThingAttributesRequest`, and
+  each corresponding `$$serializer.java`
+- `com/spectrum/commonsdk/interfaces/rest/common/BooleanType.java`
+- `com/spectrum/commonsdk/service/lock/model/locks/Brightness.java`
+- `com/spectrum/commonsdk/interfaces/rest/user/models/request/DeviceNotificationsRequest.java`
+  and `DeviceNotificationsRequest$$serializer.java`
+- `com/spectrum/commonsdk/interfaces/rest/user/UserRestInterface.java`
+- `com/spectrum/commonsdk/interfaces/rest/user/models/response/InAppNotificationsResponse$$serializer.java`
+- `com/spectrum/sdk/interfaces/rest/home/HomeRestInterface.java`
+- `com/spectrum/sdk/interfaces/rest/history/HistoryRestInterface.java`
+- `com/spectrum/halo/feature/lock/settings/notifications/NotificationsViewModel.java`
+- `cs/c2.java`, `cs/o2.java`, `cs/y2.java`, `cs/s.java`, `xs/p.java`, `xs/q.java`,
+  `mt/m.java`, `nt/d.java`, `tp/v0.java`, and `zr/d0.java`
+- `si/i.java`, `vi/b.java`, `mk/g.java`,
+  `com/spectrum/halo/core/ServerEnvironment.java`, and
+  `com/spectrum/gdosdk/cloud/interceptor/GdoAuthInterceptor.java`
+
+JADX reported errors in other methods during the full decompile. The declarations,
+serializers, and straight-line call sites cited above were inspectable; an absent
+caller in this output is therefore not proof that a route is unused at runtime.
+Temporary APKs, generated Java, Java/JADX binaries, and Android tools remain local
+inspection artifacts, not integration dependencies.
