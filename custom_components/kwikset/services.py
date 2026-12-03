@@ -1567,7 +1567,11 @@ async def async_handle_test_endpoint(
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key="test_endpoint_failed",
+            translation_key=(
+                "test_endpoint_read_failed"
+                if method == "get"
+                else "test_endpoint_failed"
+            ),
             translation_placeholders={
                 "error_detail": _access_code_query_error_detail(err)
             },

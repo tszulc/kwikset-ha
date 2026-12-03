@@ -1260,6 +1260,9 @@
         },
         "test_endpoint_failed": {
             "message": "Experimental endpoint request failed ({error_detail}). A write may have reached the device; check the app before retrying."
+        },
+        "test_endpoint_read_failed": {
+            "message": "Experimental read request failed ({error_detail})."
         }
     },
     "issues": {

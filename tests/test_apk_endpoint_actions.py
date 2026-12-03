@@ -182,6 +182,8 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
         ("clear_device_logs", "/prod_v1/logs/devices/lock-id"),
         ("clear_device_history", "/prod_v1/devices/lock-id/history"),
         ("clear_device_history_v2", "/prod_v1/devices/lock-id/history_v2"),
+        ("get_device_logs", "/prod_v1/logs/devices/lock-id"),
+        ("get_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
     ],
 )
 async def test_response_formats_and_failures(
@@ -251,6 +253,11 @@ async def test_response_formats_and_failures(
             assert caught.value.translation_placeholders == {
                 "error_detail": f"HTTP {status}"
             }
+            assert caught.value.translation_key == (
+                "test_endpoint_read_failed"
+                if action.startswith("get_")
+                else "test_endpoint_failed"
+            )
             assert "private-error-payload" not in str(caught.value)
             coordinator._raise_auth_failed.assert_not_called()
         assert requests == [path]
