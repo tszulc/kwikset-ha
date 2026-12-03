@@ -186,6 +186,18 @@ _TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
     SERVICE_CLEAR_DEVICE_HISTORY_V2: ("delete", "devices/{id}/history_v2", "device_id"),
 }
 
+_HOME_HISTORY_QUERY_FIELDS = dict.fromkeys(
+    ("startkey", "top", "fromdate", "toDate", "filter", "orderby"), cv.string
+)
+_TEST_QUERY_FIELDS: dict[str, dict[str, Any]] = {
+    SERVICE_GET_IN_APP_NOTIFICATIONS: dict.fromkeys(
+        ("top", "startkey", "filter", "orderBy"), cv.string
+    ),
+    SERVICE_GET_DEVICE_LOGS: {"pageSize": vol.Coerce(int), "recordId": vol.Coerce(int)},
+    SERVICE_GET_HOME_HISTORY: _HOME_HISTORY_QUERY_FIELDS,
+    SERVICE_GET_HOME_HISTORY_V2: _HOME_HISTORY_QUERY_FIELDS,
+}
+
 
 def _test_endpoint_schema(action: str) -> vol.Schema:
     """Require an explicit body for writes and the appropriate HA target."""
@@ -196,6 +208,13 @@ def _test_endpoint_schema(action: str) -> vol.Schema:
     }
     if method == "patch":
         fields[vol.Required("payload")] = dict
+    if action in _TEST_QUERY_FIELDS:
+        fields[vol.Optional("query", default=dict)] = vol.Schema(
+            {
+                vol.Optional(key): validator
+                for key, validator in _TEST_QUERY_FIELDS[action].items()
+            }
+        )
     if action == SERVICE_GET_DEVICE_HISTORY:
         fields[vol.Optional("top", default=200)] = vol.All(
             cv.positive_int, vol.Range(min=1)
@@ -1541,7 +1560,7 @@ async def async_handle_test_endpoint(
             kwargs = {"json": call.data["payload"]} if method == "patch" else {}
             if call.service == SERVICE_GET_DEVICE_HISTORY:
                 kwargs["params"] = {"top": call.data["top"]}
-            elif call.service == SERVICE_CHECK_DEVICE_NAME:
+            elif call.data.get("query"):
                 kwargs["params"] = call.data["query"]
             # Bypass the library helper's automatic retries and JSON-only replies.
             async with client.websession.request(

@@ -5,6 +5,12 @@ APK SHA-256: `155659a70c35b0d078ae4d7be746792dd644e9718151ff3aba7dcb919723de03`.
 
 This is a static route catalog, not evidence that a route works for a given lock or account. Paths use interface-specific base URLs. Some interfaces belong to an unrelated garage-door SDK. Dynamic routes require a URL supplied by the app. No account credentials, captured replies, PINs, or personal names are included.
 
+Follow-up inspection traced the obfuscated `Lsi/i;` log GET/DELETE routes to the
+garage-door history client, with a separate GDO base URL/authentication stack.
+They are not established Halo lock log APIs. See the
+[request-format findings](weiser-apk-request-formats.md#device-logs-are-a-gdo-sdk-route)
+for the source trace, query parameters, and interpretation of the reported 403s.
+
 142 declarations were extracted; 129 distinct method/path pairs were reported by the investigation. Repeated paths can have different bodies, base URLs, or parameters.
 
 | Interface | Method | Path | Handler |

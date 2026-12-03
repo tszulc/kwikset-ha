@@ -4,7 +4,8 @@ The [static APK endpoint inventory](weiser-apk-endpoints.md) preserves the route
 findings without retaining the APK, USB tools, or captured account traffic.
 All existing cloud diagnostic and indexed CRC actions remain available.
 The [diagnostic request formats](weiser-apk-request-formats.md) record the
-2026-12-02 inspection of app headers, GET layouts, and API-base differences.
+2026-12-02 inspection of app headers, request bodies, query parameters, and
+API-base differences, including the separate GDO log client.
 
 ## Confirmed behavior
 

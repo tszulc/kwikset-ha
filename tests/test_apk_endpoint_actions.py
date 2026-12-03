@@ -58,7 +58,32 @@ CONFIG_ENTRY_ACTIONS = {
     "check_device_name",
 }
 
-NAME_QUERY = {"vendor_name": "Front Door & Garage", "vendor_home": "home-id"}
+NAME_QUERY = {"devicename": "Front Door & Garage"}
+OPTIONAL_QUERIES = {
+    "get_device_logs": {"pageSize": "20", "recordId": "7"},
+    "get_in_app_notifications": {
+        "top": "10",
+        "startkey": "cursor&value",
+        "filter": "vendor-filter",
+        "orderBy": "desc",
+    },
+    "get_home_history": {
+        "startkey": "cursor&value",
+        "top": "10",
+        "fromdate": "from-value",
+        "toDate": "to-value",
+        "filter": "vendor-filter",
+        "orderby": "desc",
+    },
+    "get_home_history_v2": {
+        "startkey": "cursor&value",
+        "top": "10",
+        "fromdate": "from-value",
+        "toDate": "to-value",
+        "filter": "vendor-filter",
+        "orderby": "desc",
+    },
+}
 
 
 @pytest.mark.parametrize(("action", "method", "path"), ENDPOINTS)
@@ -91,7 +116,7 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
             if action == "get_device_history"
             else NAME_QUERY
             if action == "check_device_name"
-            else {}
+            else OPTIONAL_QUERIES.get(action, {})
         )
         if method == "PATCH":
             assert await request.json() == payload
@@ -142,6 +167,8 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
             fields["top"] = 17
         if action == "check_device_name":
             fields["query"] = deepcopy(NAME_QUERY)
+        if action in OPTIONAL_QUERIES:
+            fields["query"] = deepcopy(OPTIONAL_QUERIES[action])
         result = await hass.services.async_call(
             "kwikset", action, fields, blocking=True, return_response=True
         )
@@ -432,3 +459,30 @@ def test_invalid_name_check_query(query):
     schema = _test_endpoint_schema("check_device_name")
     with pytest.raises(vol.Invalid):
         schema({"config_entry_id": "ha-target", "query": query})
+
+
+@pytest.mark.parametrize("action", list(OPTIONAL_QUERIES))
+def test_optional_query_defaults_preserve_existing_reads(action):
+    target = "device_id" if action == "get_device_logs" else "config_entry_id"
+    schema = _test_endpoint_schema(action)
+    assert schema({target: "ha-target"})["query"] == {}
+    assert schema({target: "ha-target", "query": {}})["query"] == {}
+
+
+@pytest.mark.parametrize(
+    ("action", "query"),
+    [
+        ("get_device_logs", {"pagesize": 20}),
+        ("get_device_logs", {"pageSize": "invalid"}),
+        ("get_device_logs", {"recordId": []}),
+        ("get_in_app_notifications", {"orderby": "desc"}),
+        ("get_in_app_notifications", {"filter": {}}),
+        ("get_home_history", {"orderBy": "desc"}),
+        ("get_home_history_v2", {"todate": "value"}),
+        ("get_home_history_v2", {"top": []}),
+    ],
+)
+def test_optional_queries_reject_unknown_keys_and_wrong_types(action, query):
+    target = "device_id" if action == "get_device_logs" else "config_entry_id"
+    with pytest.raises(vol.Invalid):
+        _test_endpoint_schema(action)({target: "ha-target", "query": query})

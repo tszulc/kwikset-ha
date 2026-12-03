@@ -667,8 +667,8 @@ firmware installation. The work-in-progress label is intentional.
 
 These actions expose selected routes from the
 [Weiser APK inventory](docs/weiser-apk-endpoints.md) for manual testing. Their
-request body formats, value ranges, device support, and effects have not been
-validated. They are actions only; no corresponding switches or number entities
+request formats have been inspected statically; device support and effects still
+need live validation. They are actions only; no corresponding switches or number entities
 are created. Garage-door SDK routes and fingerprint management are outside this
 shortlist.
 
@@ -705,9 +705,13 @@ data:
 ```
 
 Every PATCH action requires a `payload` JSON object, sent unchanged as the request
-body. No default body is supplied. Establish the field names and values from the
-app before trying a write; `enabled`, brightness ranges, and notification fields
-must not be assumed. Writes can change real device/account settings, including
+body. No default body is supplied. The [APK request-format notes](docs/weiser-apk-request-formats.md#additional-action-request-formats-2026-12-02)
+record the verified keys/types: double-tap uses `doubletapstatus` as a string
+`"true"`/`"false"`; secure mode uses `securemode` with the same string values;
+brightness uses integer 0/1/2. Notification payloads contain both
+`LockNotification` and `UnlockNotification` maps of JSON booleans. These are
+top-level payload fields, without the GET response's `data` wrapper.
+Writes can change real device/account settings, including
 access behavior for secure mode and firmware policy for automatic-update settings.
 In-app notifications are account-wide even though a home config entry selects
 the credentials. `clear_in_app_notification` deletes the notification identified
@@ -722,24 +726,52 @@ the normal `devices_v2/{id}` polling response. `get_home_devices_v2` reads the
 alternate home-device list using the selected config entry's home ID. These
 actions return raw responses without updating HA metadata or device discovery.
 
-`set_cloud_attributes` requires an explicit `payload` JSON object. The writable
-attribute names, values, and effects are unknown; no default attributes are
-supplied. This can change real cloud/device configuration.
+`set_cloud_attributes` requires an explicit `payload` JSON object with
+`firmwareversion` (string) and `hardwarevariant` (integer). These report
+firmware/hardware metadata. The exact revision source and live effects remain
+unverified; do not fabricate values or assume the revision equals the bundle
+version. Automatic-update bodies use integer `otauenabledmode` (0 manual, 1 auto)
+and `otauautostarttime` (the app's selected 24-hour clock hour); timezone behavior
+still needs validation.
 
 `check_device_name` requires a nonempty `query` object mapping parameter names
 to string values. The query is URL-encoded and sent without a request body.
-The APK notes establish the route but not its query fields: use app-verified
-parameter names and required home/name values. The config entry selects the
-credentials; the action does not infer query parameters or interpret the
-response as an availability boolean.
+The APK declares `devicename` as its only query parameter; it declares no home-ID
+parameter. The config entry selects credentials. The raw response model includes
+`data[].isdevicenamexists`, a boolean, and `total`; the action does not interpret
+the response or update device names. For example:
+
+```yaml
+action: kwikset.check_device_name
+data:
+  config_entry_id: YOUR_KWIKSET_CONFIG_ENTRY_ID
+  query:
+    devicename: Halo Select
+```
 
 `get_device_history` returns the raw cloud response behind the existing history
 sensors, with an optional positive `top` limit (default 200). It does not update
 HA's cached history. Home-history v1/v2 are separate diagnostic reads using the
-home ID from the selected config entry; their response layouts and pagination
-have not been established. Device logs use an obfuscated APK interface whose
-base URL and meaning remain unverified. The two existing API hosts can be compared,
-but a failed lookup does not establish that the lock has no logs.
+home ID from the selected config entry. Optional query keys are listed below;
+filter/date syntax and server limits remain unverified.
+
+| Read actions | Optional `query` fields (case-sensitive) |
+| --- | --- |
+| `get_in_app_notifications` | `top`, `startkey`, `filter`, `orderBy` (strings) |
+| `get_home_history`, `get_home_history_v2` | `startkey`, `top`, `fromdate`, `toDate`, `filter`, `orderby` (strings) |
+| `get_device_logs` | `pageSize`, `recordId` (integers, GDO SDK route) |
+
+Omitting `query` or using `{}` preserves the previous bodyless GET request.
+No pagination defaults are inferred. In-app notifications returned 403 on both
+HHI hosts for the tested account; optional query parameters have not been live
+validated as a remedy.
+
+The log GET/DELETE routes belong to the bundled garage-door SDK, using a separate
+GDO base URL and authentication client. The retained diagnostic actions still
+target the two lock API hosts; GDO routing/authentication is not implemented.
+They are not established as Halo Select log APIs. Their 403 responses on both
+lock hosts do not establish that the lock has no logs. See the request-format
+notes for the source trace and service distinction.
 
 `clear_device_logs`, `clear_device_history`, and `clear_device_history_v2` send
 one bodyless DELETE to their respective vendor routes. They can irreversibly
