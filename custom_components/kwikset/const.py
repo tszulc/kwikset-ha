@@ -116,6 +116,13 @@ SERVICE_GET_HOME_HISTORY: Final = "get_home_history"
 SERVICE_GET_HOME_HISTORY_V2: Final = "get_home_history_v2"
 SERVICE_CLEAR_IN_APP_NOTIFICATION: Final = "clear_in_app_notification"
 SERVICE_CLEAR_IN_APP_NOTIFICATIONS: Final = "clear_in_app_notifications"
+SERVICE_GET_DEVICE_METADATA_V1: Final = "get_device_metadata_v1"
+SERVICE_GET_HOME_DEVICES_V2: Final = "get_home_devices_v2"
+SERVICE_SET_CLOUD_ATTRIBUTES: Final = "set_cloud_attributes"
+SERVICE_CHECK_DEVICE_NAME: Final = "check_device_name"
+SERVICE_CLEAR_DEVICE_LOGS: Final = "clear_device_logs"
+SERVICE_CLEAR_DEVICE_HISTORY: Final = "clear_device_history"
+SERVICE_CLEAR_DEVICE_HISTORY_V2: Final = "clear_device_history_v2"
 
 # Auto-lock delay options (seconds) — must match aiokwikset.const.AUTOLOCK_DELAY_VALID
 AUTOLOCK_DELAY_VALID: Final[tuple[int, ...]] = (15, 30, 60, 180, 300, 600, 1500)

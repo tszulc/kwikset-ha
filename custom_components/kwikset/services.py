@@ -54,6 +54,10 @@ from .const import SCHEDULE_TYPE_DATE_RANGE
 from .const import SCHEDULE_TYPE_ONE_TIME_24_HOUR
 from .const import SCHEDULE_TYPE_ONE_TIME_UNLIMITED
 from .const import SCHEDULE_TYPE_WEEKLY
+from .const import SERVICE_CHECK_DEVICE_NAME
+from .const import SERVICE_CLEAR_DEVICE_HISTORY
+from .const import SERVICE_CLEAR_DEVICE_HISTORY_V2
+from .const import SERVICE_CLEAR_DEVICE_LOGS
 from .const import SERVICE_CLEAR_IN_APP_NOTIFICATION
 from .const import SERVICE_CLEAR_IN_APP_NOTIFICATIONS
 from .const import SERVICE_CREATE_ACCESS_CODE
@@ -73,11 +77,13 @@ from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS
 from .const import SERVICE_GET_DEVICE_HISTORY
 from .const import SERVICE_GET_DEVICE_LOGS
+from .const import SERVICE_GET_DEVICE_METADATA_V1
 from .const import SERVICE_GET_DEVICE_NOTIFICATIONS
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
 from .const import SERVICE_GET_FIRMWARE_INFO
 from .const import SERVICE_GET_FIRMWARE_UPDATE_AVAILABILITY
 from .const import SERVICE_GET_FIRMWARE_UPDATE_STATUS
+from .const import SERVICE_GET_HOME_DEVICES_V2
 from .const import SERVICE_GET_HOME_FEATURE_SUPPORT
 from .const import SERVICE_GET_HOME_HISTORY
 from .const import SERVICE_GET_HOME_HISTORY_V2
@@ -89,6 +95,7 @@ from .const import SERVICE_LIST_USERS
 from .const import SERVICE_SET_AUTOLOCK
 from .const import SERVICE_SET_AUTOMATIC_UPDATE_SETTINGS
 from .const import SERVICE_SET_BRIGHTNESS
+from .const import SERVICE_SET_CLOUD_ATTRIBUTES
 from .const import SERVICE_SET_DEVICE_NOTIFICATIONS
 from .const import SERVICE_SET_DOUBLE_TAP_LOCKING
 from .const import SERVICE_SET_SECURE_MODE
@@ -166,6 +173,17 @@ _TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
         "users/me/inappnotifications",
         "config_entry_id",
     ),
+    SERVICE_GET_DEVICE_METADATA_V1: ("get", "devices/{id}", "device_id"),
+    SERVICE_GET_HOME_DEVICES_V2: ("get", "homes_v2/{id}/devices", "config_entry_id"),
+    SERVICE_SET_CLOUD_ATTRIBUTES: (
+        "patch",
+        "devices/{id}/thing-attributes",
+        "device_id",
+    ),
+    SERVICE_CHECK_DEVICE_NAME: ("get", "devices/checkdevicename", "config_entry_id"),
+    SERVICE_CLEAR_DEVICE_LOGS: ("delete", "logs/devices/{id}", "device_id"),
+    SERVICE_CLEAR_DEVICE_HISTORY: ("delete", "devices/{id}/history", "device_id"),
+    SERVICE_CLEAR_DEVICE_HISTORY_V2: ("delete", "devices/{id}/history_v2", "device_id"),
 }
 
 
@@ -185,6 +203,11 @@ def _test_endpoint_schema(action: str) -> vol.Schema:
     if action == SERVICE_CLEAR_IN_APP_NOTIFICATION:
         fields[vol.Required("notification_id")] = vol.All(
             cv.string, vol.Match(r"^(?!\.{1,2}\Z)\S+\Z")
+        )
+    if action == SERVICE_CHECK_DEVICE_NAME:
+        fields[vol.Required("query")] = vol.All(
+            {vol.All(cv.string, vol.Length(min=1)): cv.string},
+            vol.Length(min=1),
         )
     return vol.Schema(fields)
 
@@ -1495,7 +1518,7 @@ async def async_handle_test_endpoint(
         entry = _resolve_config_entry(hass, call.data["config_entry_id"])
         client = entry.runtime_data.client
         headers = {"x-app-ver": "2.12.0", "x-platform": "android"}
-        if path.startswith("homes/"):
+        if "{id}" in path:
             path = path.format(id=entry.data[CONF_HOME_ID])
     else:
         coordinator = _resolve_coordinator(hass, call.data["device_id"])
@@ -1518,6 +1541,8 @@ async def async_handle_test_endpoint(
             kwargs = {"json": call.data["payload"]} if method == "patch" else {}
             if call.service == SERVICE_GET_DEVICE_HISTORY:
                 kwargs["params"] = {"top": call.data["top"]}
+            elif call.service == SERVICE_CHECK_DEVICE_NAME:
+                kwargs["params"] = call.data["query"]
             # Bypass the library helper's automatic retries and JSON-only replies.
             async with client.websession.request(
                 method,

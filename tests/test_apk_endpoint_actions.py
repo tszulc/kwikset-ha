@@ -39,6 +39,13 @@ ENDPOINTS = [
         "users/me/inappnotifications/notification-1",
     ),
     ("clear_in_app_notifications", "DELETE", "users/me/inappnotifications"),
+    ("get_device_metadata_v1", "GET", "devices/lock-id"),
+    ("get_home_devices_v2", "GET", "homes_v2/home-id/devices"),
+    ("set_cloud_attributes", "PATCH", "devices/lock-id/thing-attributes"),
+    ("check_device_name", "GET", "devices/checkdevicename"),
+    ("clear_device_logs", "DELETE", "logs/devices/lock-id"),
+    ("clear_device_history", "DELETE", "devices/lock-id/history"),
+    ("clear_device_history_v2", "DELETE", "devices/lock-id/history_v2"),
 ]
 
 CONFIG_ENTRY_ACTIONS = {
@@ -47,7 +54,11 @@ CONFIG_ENTRY_ACTIONS = {
     "get_home_history_v2",
     "clear_in_app_notification",
     "clear_in_app_notifications",
+    "get_home_devices_v2",
+    "check_device_name",
 }
+
+NAME_QUERY = {"vendor_name": "Front Door & Garage", "vendor_home": "home-id"}
 
 
 @pytest.mark.parametrize(("action", "method", "path"), ENDPOINTS)
@@ -76,7 +87,11 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
         if action not in CONFIG_ENTRY_ACTIONS:
             assert request.headers["x-fw-ver"] == "1.2.3"
         assert dict(request.query) == (
-            {"top": "17"} if action == "get_device_history" else {}
+            {"top": "17"}
+            if action == "get_device_history"
+            else NAME_QUERY
+            if action == "check_device_name"
+            else {}
         )
         if method == "PATCH":
             assert await request.json() == payload
@@ -125,6 +140,8 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
             fields["notification_id"] = "notification-1"
         if action == "get_device_history":
             fields["top"] = 17
+        if action == "check_device_name":
+            fields["query"] = deepcopy(NAME_QUERY)
         result = await hass.services.async_call(
             "kwikset", action, fields, blocking=True, return_response=True
         )
@@ -162,6 +179,9 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
     [
         ("set_brightness", "/prod_v1/devices/lock-id/brightness"),
         ("clear_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
+        ("clear_device_logs", "/prod_v1/logs/devices/lock-id"),
+        ("clear_device_history", "/prod_v1/devices/lock-id/history"),
+        ("clear_device_history_v2", "/prod_v1/devices/lock-id/history_v2"),
     ],
 )
 async def test_response_formats_and_failures(
@@ -180,7 +200,7 @@ async def test_response_formats_and_failures(
 
     async def respond(request):
         requests.append(request.path)
-        if action == "clear_in_app_notifications":
+        if action.startswith("clear_"):
             assert request.method == "DELETE"
             assert await request.read() == b""
         return web.Response(status=status, text=body, headers={"Location": "/redirect"})
@@ -215,7 +235,11 @@ async def test_response_formats_and_failures(
             action,
             {"device_id": "ha-target", "payload": {}}
             if action == "set_brightness"
-            else {"config_entry_id": "ha-target"},
+            else {
+                "config_entry_id"
+                if action in CONFIG_ENTRY_ACTIONS
+                else "device_id": "ha-target"
+            },
             blocking=True,
             return_response=True,
         )
@@ -233,7 +257,16 @@ async def test_response_formats_and_failures(
 
 
 @pytest.mark.parametrize("failure", [TimeoutError, OSError])
-@pytest.mark.parametrize("action", ["set_secure_mode", "clear_in_app_notifications"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        "set_secure_mode",
+        "clear_in_app_notifications",
+        "clear_device_logs",
+        "clear_device_history",
+        "clear_device_history_v2",
+    ],
+)
 async def test_uncertain_write_is_not_retried(hass, monkeypatch, failure, action):
     token = "synthetic-token"
     client = MagicMock(id_token=token)
@@ -257,7 +290,11 @@ async def test_uncertain_write_is_not_retried(hass, monkeypatch, failure, action
             action,
             {"device_id": "ha-target", "payload": {}}
             if action == "set_secure_mode"
-            else {"config_entry_id": "ha-target"},
+            else {
+                "config_entry_id"
+                if action in CONFIG_ENTRY_ACTIONS
+                else "device_id": "ha-target"
+            },
             blocking=True,
             return_response=True,
         )
@@ -282,6 +319,10 @@ def test_request_validation(action, method, _path):
         with pytest.raises(vol.Invalid):
             schema(valid)
         valid["notification_id"] = "notification-1"
+    if action == "check_device_name":
+        with pytest.raises(vol.Invalid):
+            schema(valid)
+        valid["query"] = deepcopy(NAME_QUERY)
     assert schema(valid)["use_app_endpoint"] is False
     for extra in (
         {"url": "https://example.invalid"},
@@ -365,3 +406,22 @@ async def test_notification_id_is_a_single_path_segment(
         assert requests == [
             "/prod_v1/users/me/inappnotifications/notice%2Fa%3Fb%23c%252"
         ]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        {},
+        [],
+        None,
+        "name=door",
+        {"": "door"},
+        {"name": None},
+        {"name": ["door"]},
+        {"name": {"nested": "door"}},
+    ],
+)
+def test_invalid_name_check_query(query):
+    schema = _test_endpoint_schema("check_device_name")
+    with pytest.raises(vol.Invalid):
+        schema({"config_entry_id": "ha-target", "query": query})

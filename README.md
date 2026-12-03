@@ -687,6 +687,13 @@ shortlist.
 | `kwikset.get_home_history_v2` | GET | `homes/{id}/history_v2` | `config_entry_id` |
 | `kwikset.clear_in_app_notification` | DELETE | `users/me/inappnotifications/{notification_id}` | `config_entry_id`, `notification_id` |
 | `kwikset.clear_in_app_notifications` | DELETE | `users/me/inappnotifications` | `config_entry_id` |
+| `kwikset.get_device_metadata_v1` | GET | `devices/{id}` | `device_id` |
+| `kwikset.get_home_devices_v2` | GET | `homes_v2/{id}/devices` | `config_entry_id` |
+| `kwikset.set_cloud_attributes` | PATCH | `devices/{id}/thing-attributes` | `device_id` |
+| `kwikset.check_device_name` | GET | `devices/checkdevicename` | `config_entry_id`, `query` |
+| `kwikset.clear_device_logs` | DELETE | `logs/devices/{id}` | `device_id` |
+| `kwikset.clear_device_history` | DELETE | `devices/{id}/history` | `device_id` |
+| `kwikset.clear_device_history_v2` | DELETE | `devices/{id}/history_v2` | `device_id` |
 
 Reload the integration after installation, then use **Developer Tools → Actions**.
 For example, start with a read:
@@ -710,14 +717,37 @@ notification inbox, across homes. Both send a bodyless DELETE, without changing
 the device notification preferences or clearing device logs/history. They can
 remove information from the vendor app, so inspect the inbox before testing.
 
+`get_device_metadata_v1` reads the legacy device-info route for comparison with
+the normal `devices_v2/{id}` polling response. `get_home_devices_v2` reads the
+alternate home-device list using the selected config entry's home ID. These
+actions return raw responses without updating HA metadata or device discovery.
+
+`set_cloud_attributes` requires an explicit `payload` JSON object. The writable
+attribute names, values, and effects are unknown; no default attributes are
+supplied. This can change real cloud/device configuration.
+
+`check_device_name` requires a nonempty `query` object mapping parameter names
+to string values. The query is URL-encoded and sent without a request body.
+The APK notes establish the route but not its query fields: use app-verified
+parameter names and required home/name values. The config entry selects the
+credentials; the action does not infer query parameters or interpret the
+response as an availability boolean.
+
 `get_device_history` returns the raw cloud response behind the existing history
 sensors, with an optional positive `top` limit (default 200). It does not update
 HA's cached history. Home-history v1/v2 are separate diagnostic reads using the
 home ID from the selected config entry; their response layouts and pagination
 have not been established. Device logs use an obfuscated APK interface whose
 base URL and meaning remain unverified. The two existing API hosts can be compared,
-but a failed lookup does not establish that the lock has no logs. No log/history
-deletion actions are included.
+but a failed lookup does not establish that the lock has no logs.
+
+`clear_device_logs`, `clear_device_history`, and `clear_device_history_v2` send
+one bodyless DELETE to their respective vendor routes. They can irreversibly
+remove vendor logs/history; the exact deletion scope and effects remain
+unverified. They do not delete HA recorder/logbook data or explicitly clear HA's
+cached history. Subsequent cloud events/polling may reflect the vendor-side
+changes. An HTTP success alone does not establish which records were removed;
+check the vendor app before retrying an uncertain cleanup request.
 
 For a home-wide history read:
 

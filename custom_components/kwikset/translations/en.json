@@ -770,6 +770,112 @@
                     "description": "Use the mobile app API host for this request only. Defaults to false."
                 }
             }
+        },
+        "get_device_metadata_v1": {
+            "name": "Get device metadata v1 (experimental)",
+            "description": "Query the legacy devices/{id} metadata route once for comparison with normal v2 device polling. Returns HTTP status and the raw response without changing HA metadata.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
+        },
+        "get_home_devices_v2": {
+            "name": "Get home devices v2 (experimental)",
+            "description": "Query the alternate home device-list route once using the home ID from the selected config entry. Returns HTTP status and the raw response without changing device discovery.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry",
+                    "description": "The Kwikset integration entry for the home/account."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
+        },
+        "set_cloud_attributes": {
+            "name": "Set cloud attributes (experimental)",
+            "description": "Send an explicit JSON object once to the APK thing-attributes route. Fields, effects, and support are unverified. This changes real cloud/device attributes; no retries or device confirmation. Returns HTTP status and the raw response.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "payload": {
+                    "name": "JSON payload",
+                    "description": "Explicit JSON object to send unchanged. Attribute field names, value ranges, and effects have not been established."
+                }
+            }
+        },
+        "check_device_name": {
+            "name": "Check device name (experimental)",
+            "description": "Query the APK name-check route once with explicit query parameters. Parameter names and required home context are unverified; the config entry selects credentials only. Returns HTTP status and the raw response, without interpreting availability.",
+            "fields": {
+                "config_entry_id": {
+                    "name": "Config entry",
+                    "description": "The Kwikset integration entry for the home/account."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                },
+                "query": {
+                    "name": "Query parameters",
+                    "description": "Nonempty object of parameter names and string values, sent as URL-encoded query parameters. Use app-verified field names and required home/name values; these have not been reconstructed."
+                }
+            }
+        },
+        "clear_device_logs": {
+            "name": "Clear device logs (experimental)",
+            "description": "Send one bodyless DELETE to the APK device-log route. This can irreversibly remove vendor logs; its host, effects, and support remain unverified. No retries or redirects. Returns HTTP status and the raw response without clearing HA logs.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
+        },
+        "clear_device_history": {
+            "name": "Clear device history (experimental)",
+            "description": "Send one bodyless DELETE to the APK history v1 route. This can irreversibly remove vendor history; scope and effects remain unverified. No retries or redirects. Returns HTTP status and the raw response without deleting HA recorder or logbook data.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
+        },
+        "clear_device_history_v2": {
+            "name": "Clear device history v2 (experimental)",
+            "description": "Send one bodyless DELETE to the APK history v2 route. This can irreversibly remove vendor history; scope and effects remain unverified. No retries or redirects. Returns HTTP status and the raw response without deleting HA recorder or logbook data.",
+            "fields": {
+                "device_id": {
+                    "name": "Device",
+                    "description": "The Kwikset lock device."
+                },
+                "use_app_endpoint": {
+                    "name": "Use app endpoint",
+                    "description": "Use the mobile app API host for this request only. Defaults to false."
+                }
+            }
         }
     },
     "config": {
