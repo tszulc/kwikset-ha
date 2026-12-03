@@ -25,7 +25,6 @@ from functools import reduce
 from operator import or_
 from typing import TYPE_CHECKING
 from typing import Any
-from urllib.parse import quote
 
 import voluptuous as vol
 from aiohttp import ClientResponseError
@@ -55,10 +54,6 @@ from .const import SCHEDULE_TYPE_ONE_TIME_24_HOUR
 from .const import SCHEDULE_TYPE_ONE_TIME_UNLIMITED
 from .const import SCHEDULE_TYPE_WEEKLY
 from .const import SERVICE_CHECK_DEVICE_NAME
-from .const import SERVICE_CLEAR_DEVICE_HISTORY
-from .const import SERVICE_CLEAR_DEVICE_HISTORY_V2
-from .const import SERVICE_CLEAR_IN_APP_NOTIFICATION
-from .const import SERVICE_CLEAR_IN_APP_NOTIFICATIONS
 from .const import SERVICE_CREATE_ACCESS_CODE
 from .const import SERVICE_DELETE_ACCESS_CODE
 from .const import SERVICE_DELETE_ALL_ACCESS_CODES
@@ -74,7 +69,6 @@ from .const import SERVICE_GET_ACCESS_CODE_SLOT_CRC
 from .const import SERVICE_GET_ACCESS_CODE_STATUS
 from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS
-from .const import SERVICE_GET_DEVICE_HISTORY
 from .const import SERVICE_GET_DEVICE_METADATA_V1
 from .const import SERVICE_GET_DEVICE_NOTIFICATIONS
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
@@ -83,20 +77,12 @@ from .const import SERVICE_GET_FIRMWARE_UPDATE_AVAILABILITY
 from .const import SERVICE_GET_FIRMWARE_UPDATE_STATUS
 from .const import SERVICE_GET_HOME_DEVICES_V2
 from .const import SERVICE_GET_HOME_FEATURE_SUPPORT
-from .const import SERVICE_GET_HOME_HISTORY
-from .const import SERVICE_GET_HOME_HISTORY_V2
 from .const import SERVICE_GET_IN_APP_NOTIFICATIONS
 from .const import SERVICE_GET_PRODUCT_INFO
 from .const import SERVICE_INVITE_USER
 from .const import SERVICE_LIST_ACCESS_CODES
 from .const import SERVICE_LIST_USERS
 from .const import SERVICE_SET_AUTOLOCK
-from .const import SERVICE_SET_AUTOMATIC_UPDATE_SETTINGS
-from .const import SERVICE_SET_BRIGHTNESS
-from .const import SERVICE_SET_CLOUD_ATTRIBUTES
-from .const import SERVICE_SET_DEVICE_NOTIFICATIONS
-from .const import SERVICE_SET_DOUBLE_TAP_LOCKING
-from .const import SERVICE_SET_SECURE_MODE
 from .const import SERVICE_UPDATE_USER
 
 if TYPE_CHECKING:
@@ -128,95 +114,32 @@ DAY_OF_WEEK_MAP: dict[str, DayOfWeek] = {
 _VALID_SCHEDULE_TYPES: list[str] = list(SCHEDULE_TYPE_MAP.keys())
 _VALID_DAYS: list[str] = list(DAY_OF_WEEK_MAP.keys())
 
-# APK declarations establish routes, but not the PATCH body formats or semantics.
-_TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
-    SERVICE_SET_DOUBLE_TAP_LOCKING: (
-        "patch",
-        "devices/{id}/doubletapstatus",
-        "device_id",
-    ),
-    SERVICE_SET_BRIGHTNESS: ("patch", "devices/{id}/brightness", "device_id"),
-    SERVICE_SET_SECURE_MODE: ("patch", "devices/{id}/securemode", "device_id"),
-    SERVICE_SET_AUTOMATIC_UPDATE_SETTINGS: (
-        "patch",
-        "devices/{id}/otau/settings",
-        "device_id",
-    ),
-    SERVICE_GET_DEVICE_NOTIFICATIONS: (
-        "get",
-        "devices/{id}/devicenotification",
-        "device_id",
-    ),
-    SERVICE_SET_DEVICE_NOTIFICATIONS: (
-        "patch",
-        "devices/{id}/devicenotification",
-        "device_id",
-    ),
+# Expose only bodyless reads from the APK catalog as experimental diagnostics.
+_TEST_ENDPOINTS: dict[str, tuple[str, str]] = {
+    SERVICE_GET_DEVICE_NOTIFICATIONS: ("devices/{id}/devicenotification", "device_id"),
     SERVICE_GET_IN_APP_NOTIFICATIONS: (
-        "get",
         "users/me/inappnotifications",
         "config_entry_id",
     ),
-    SERVICE_GET_DEVICE_HISTORY: ("get", "devices_v4/{id}/history_v4", "device_id"),
-    SERVICE_GET_HOME_HISTORY: ("get", "homes/{id}/history", "config_entry_id"),
-    SERVICE_GET_HOME_HISTORY_V2: ("get", "homes/{id}/history_v2", "config_entry_id"),
-    SERVICE_CLEAR_IN_APP_NOTIFICATION: (
-        "delete",
-        "users/me/inappnotifications/{notification_id}",
-        "config_entry_id",
-    ),
-    SERVICE_CLEAR_IN_APP_NOTIFICATIONS: (
-        "delete",
-        "users/me/inappnotifications",
-        "config_entry_id",
-    ),
-    SERVICE_GET_DEVICE_METADATA_V1: ("get", "devices/{id}", "device_id"),
-    SERVICE_GET_HOME_DEVICES_V2: ("get", "homes_v2/{id}/devices", "config_entry_id"),
-    SERVICE_SET_CLOUD_ATTRIBUTES: (
-        "patch",
-        "devices/{id}/thing-attributes",
-        "device_id",
-    ),
-    SERVICE_CHECK_DEVICE_NAME: ("get", "devices/checkdevicename", "config_entry_id"),
-    SERVICE_CLEAR_DEVICE_HISTORY: ("delete", "devices/{id}/history", "device_id"),
-    SERVICE_CLEAR_DEVICE_HISTORY_V2: ("delete", "devices/{id}/history_v2", "device_id"),
-}
-
-_HOME_HISTORY_QUERY_FIELDS = dict.fromkeys(
-    ("startkey", "top", "fromdate", "toDate", "filter", "orderby"), cv.string
-)
-_TEST_QUERY_FIELDS: dict[str, dict[str, Any]] = {
-    SERVICE_GET_IN_APP_NOTIFICATIONS: dict.fromkeys(
-        ("top", "startkey", "filter", "orderBy"), cv.string
-    ),
-    SERVICE_GET_HOME_HISTORY: _HOME_HISTORY_QUERY_FIELDS,
-    SERVICE_GET_HOME_HISTORY_V2: _HOME_HISTORY_QUERY_FIELDS,
+    SERVICE_GET_DEVICE_METADATA_V1: ("devices/{id}", "device_id"),
+    SERVICE_GET_HOME_DEVICES_V2: ("homes_v2/{id}/devices", "config_entry_id"),
+    SERVICE_CHECK_DEVICE_NAME: ("devices/checkdevicename", "config_entry_id"),
 }
 
 
 def _test_endpoint_schema(action: str) -> vol.Schema:
-    """Require an explicit body for writes and the appropriate HA target."""
-    method, _path, target = _TEST_ENDPOINTS[action]
+    """Validate the HA target and supported query parameters for a read."""
+    _path, target = _TEST_ENDPOINTS[action]
     fields: dict[vol.Marker, Any] = {
         vol.Required(target): cv.string,
         vol.Optional("use_app_endpoint", default=False): cv.boolean,
     }
-    if method == "patch":
-        fields[vol.Required("payload")] = dict
-    if action in _TEST_QUERY_FIELDS:
+    if action == SERVICE_GET_IN_APP_NOTIFICATIONS:
         fields[vol.Optional("query", default=dict)] = vol.Schema(
             {
-                vol.Optional(key): validator
-                for key, validator in _TEST_QUERY_FIELDS[action].items()
+                vol.Optional(key): cv.string
+                for key in ("top", "startkey", "filter", "orderBy")
             }
-        )
-    if action == SERVICE_GET_DEVICE_HISTORY:
-        fields[vol.Optional("top", default=200)] = vol.All(
-            cv.positive_int, vol.Range(min=1)
-        )
-    if action == SERVICE_CLEAR_IN_APP_NOTIFICATION:
-        fields[vol.Required("notification_id")] = vol.All(
-            cv.string, vol.Match(r"^(?!\.{1,2}\Z)\S+\Z")
         )
     if action == SERVICE_CHECK_DEVICE_NAME:
         fields[vol.Required("query")] = vol.All(
@@ -1526,8 +1449,8 @@ async def async_handle_set_autolock(
 async def async_handle_test_endpoint(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
-    """Send a single experimental request and return its status and raw body."""
-    method, path, target = _TEST_ENDPOINTS[call.service]
+    """Send one bodyless diagnostic GET and return its status and raw body."""
+    path, target = _TEST_ENDPOINTS[call.service]
     if target == "config_entry_id":
         entry = _resolve_config_entry(hass, call.data["config_entry_id"])
         client = entry.runtime_data.client
@@ -1539,8 +1462,6 @@ async def async_handle_test_endpoint(
         client = coordinator.api_client
         path = path.format(id=coordinator.device_id)
         headers = coordinator._cloud_diagnostic_headers()
-    if call.service == SERVICE_CLEAR_IN_APP_NOTIFICATION:
-        path = path.format(notification_id=quote(call.data["notification_id"], safe=""))
     base = (
         APP_API_BASE_URL if call.data["use_app_endpoint"] else f"{API_BASE_URL}/prod_v1"
     )
@@ -1552,14 +1473,12 @@ async def async_handle_test_endpoint(
                     "Authenticated cloud session unavailable"
                 )
             headers["Authorization"] = f"Bearer {client.id_token}"
-            kwargs = {"json": call.data["payload"]} if method == "patch" else {}
-            if call.service == SERVICE_GET_DEVICE_HISTORY:
-                kwargs["params"] = {"top": call.data["top"]}
-            elif call.data.get("query"):
+            kwargs: dict[str, Any] = {}
+            if call.data.get("query"):
                 kwargs["params"] = call.data["query"]
             # Bypass the library helper's automatic retries and JSON-only replies.
             async with client.websession.request(
-                method,
+                "get",
                 f"{base}/{path}",
                 headers=headers,
                 allow_redirects=False,
@@ -1581,11 +1500,7 @@ async def async_handle_test_endpoint(
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key=(
-                "test_endpoint_read_failed"
-                if method == "get"
-                else "test_endpoint_failed"
-            ),
+            translation_key="test_endpoint_read_failed",
             translation_placeholders={
                 "error_detail": _access_code_query_error_detail(err)
             },

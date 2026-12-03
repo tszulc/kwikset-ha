@@ -2,8 +2,10 @@
 
 The [static APK endpoint inventory](weiser-apk-endpoints.md) preserves the route
 findings without retaining the APK, USB tools, or captured account traffic.
-Halo cloud diagnostic and indexed CRC actions remain available. The unrelated
-GDO log GET/DELETE actions are excluded; their static findings remain documented.
+Halo read-only diagnostics and indexed CRC actions remain available. The
+experimental setting/cleanup and device/home history actions were retired on
+2026-12-03; existing history sensors still use normal per-lock polling. The
+unrelated GDO log actions are excluded. Static findings remain documented.
 The [diagnostic request formats](weiser-apk-request-formats.md) record the
 2026-12-02 inspection of app headers, request bodies, query parameters, and
 API-base differences, including the separate GDO log client.
