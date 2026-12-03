@@ -280,16 +280,17 @@ Other GET declarations have these optional query parameters, with exact casing:
 | --- | --- |
 | `get_in_app_notifications` | `top`, `startkey`, `filter`, `orderBy`: strings |
 | `get_home_history`, `get_home_history_v2` | `startkey`, `top`, `fromdate`, `toDate`, `filter`, `orderby`: strings |
-| `get_device_logs` | `pageSize`, `recordId`: integers; belongs to the GDO client described below |
+| GDO log GET (excluded from HA actions) | `pageSize`, `recordId`: integers; recorded for the APK inventory only |
 
 The home-history default wrappers pass null for omitted parameters. No in-app
 notification caller/default values were found in the decompiled source. Date,
 filter, ordering syntax, and server limits remain unverified. These routes use
 bodyless GETs; adding a JSON body is not supported by their declarations.
 
-The actions now accept an optional `query` object with these allowlisted keys and
-types. Omitting it or providing `{}` preserves the previous request. Only name
-checking requires a nonempty query. For example, a read-only pagination probe is:
+The notification and home-history actions accept an optional `query` object with
+their allowlisted keys and types. Omitting it or providing `{}` preserves the
+previous request. Only name checking requires a nonempty query. For example, a
+read-only pagination probe is:
 
 ```yaml
 action: kwikset.get_in_app_notifications
@@ -318,10 +319,12 @@ client's token manager and `GdoAuthInterceptor`.
 
 Its GET declares `pageSize` and `recordId`; its DELETE has only the device-ID path
 parameter. Both are bodyless. This route is not established as a source of Halo
-Select lock logs. The retained diagnostic actions still test the two HHI lock
-hosts; no GDO routing, account setup, credentials, or authorization flow has been
-added. The GDO client distinction is a concrete mismatch with our requests, not
-proof of the exact server-side reason for their 403 responses.
+Select lock logs. The experimental `get_device_logs` and `clear_device_logs`
+actions were removed after this finding; the static inventory retains the
+declarations so they are not mistaken for Halo routes again. No GDO routing,
+account setup, credentials, or authorization flow has been added. The GDO client
+distinction is a concrete mismatch with the earlier requests, not proof of the
+exact server-side reason for their 403 responses.
 
 ### Cleanup request shapes
 

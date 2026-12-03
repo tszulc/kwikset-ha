@@ -867,20 +867,6 @@ get_in_app_notifications:
       selector:
         object:
 
-get_device_logs:
-  fields:
-    device_id:
-      required: true
-      selector:
-        device:
-          integration: kwikset
-    use_app_endpoint:
-      default: false
-      selector:
-        boolean:
-    query:
-      selector:
-        object:
 
 get_device_history:
   fields:
@@ -1014,17 +1000,6 @@ check_device_name:
       selector:
         object:
 
-clear_device_logs:
-  fields:
-    device_id:
-      required: true
-      selector:
-        device:
-          integration: kwikset
-    use_app_endpoint:
-      default: false
-      selector:
-        boolean:
 
 clear_device_history:
   fields:

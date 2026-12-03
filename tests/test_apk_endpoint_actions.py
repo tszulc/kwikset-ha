@@ -29,7 +29,6 @@ ENDPOINTS = [
     ("get_device_notifications", "GET", "devices/lock-id/devicenotification"),
     ("set_device_notifications", "PATCH", "devices/lock-id/devicenotification"),
     ("get_in_app_notifications", "GET", "users/me/inappnotifications"),
-    ("get_device_logs", "GET", "logs/devices/lock-id"),
     ("get_device_history", "GET", "devices_v4/lock-id/history_v4"),
     ("get_home_history", "GET", "homes/home-id/history"),
     ("get_home_history_v2", "GET", "homes/home-id/history_v2"),
@@ -43,7 +42,6 @@ ENDPOINTS = [
     ("get_home_devices_v2", "GET", "homes_v2/home-id/devices"),
     ("set_cloud_attributes", "PATCH", "devices/lock-id/thing-attributes"),
     ("check_device_name", "GET", "devices/checkdevicename"),
-    ("clear_device_logs", "DELETE", "logs/devices/lock-id"),
     ("clear_device_history", "DELETE", "devices/lock-id/history"),
     ("clear_device_history_v2", "DELETE", "devices/lock-id/history_v2"),
 ]
@@ -60,7 +58,6 @@ CONFIG_ENTRY_ACTIONS = {
 
 NAME_QUERY = {"devicename": "Front Door & Garage"}
 OPTIONAL_QUERIES = {
-    "get_device_logs": {"pageSize": "20", "recordId": "7"},
     "get_in_app_notifications": {
         "top": "10",
         "startkey": "cursor&value",
@@ -206,10 +203,9 @@ async def test_registered_actions_over_http(  # noqa: PLR0915
     [
         ("set_brightness", "/prod_v1/devices/lock-id/brightness"),
         ("clear_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
-        ("clear_device_logs", "/prod_v1/logs/devices/lock-id"),
         ("clear_device_history", "/prod_v1/devices/lock-id/history"),
         ("clear_device_history_v2", "/prod_v1/devices/lock-id/history_v2"),
-        ("get_device_logs", "/prod_v1/logs/devices/lock-id"),
+        ("get_device_metadata_v1", "/prod_v1/devices/lock-id"),
         ("get_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
     ],
 )
@@ -296,7 +292,6 @@ async def test_response_formats_and_failures(
     [
         "set_secure_mode",
         "clear_in_app_notifications",
-        "clear_device_logs",
         "clear_device_history",
         "clear_device_history_v2",
     ],
@@ -463,18 +458,14 @@ def test_invalid_name_check_query(query):
 
 @pytest.mark.parametrize("action", list(OPTIONAL_QUERIES))
 def test_optional_query_defaults_preserve_existing_reads(action):
-    target = "device_id" if action == "get_device_logs" else "config_entry_id"
     schema = _test_endpoint_schema(action)
-    assert schema({target: "ha-target"})["query"] == {}
-    assert schema({target: "ha-target", "query": {}})["query"] == {}
+    assert schema({"config_entry_id": "ha-target"})["query"] == {}
+    assert schema({"config_entry_id": "ha-target", "query": {}})["query"] == {}
 
 
 @pytest.mark.parametrize(
     ("action", "query"),
     [
-        ("get_device_logs", {"pagesize": 20}),
-        ("get_device_logs", {"pageSize": "invalid"}),
-        ("get_device_logs", {"recordId": []}),
         ("get_in_app_notifications", {"orderby": "desc"}),
         ("get_in_app_notifications", {"filter": {}}),
         ("get_home_history", {"orderBy": "desc"}),
@@ -483,6 +474,5 @@ def test_optional_query_defaults_preserve_existing_reads(action):
     ],
 )
 def test_optional_queries_reject_unknown_keys_and_wrong_types(action, query):
-    target = "device_id" if action == "get_device_logs" else "config_entry_id"
     with pytest.raises(vol.Invalid):
-        _test_endpoint_schema(action)({target: "ha-target", "query": query})
+        _test_endpoint_schema(action)({"config_entry_id": "ha-target", "query": query})

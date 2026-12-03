@@ -57,7 +57,6 @@ from .const import SCHEDULE_TYPE_WEEKLY
 from .const import SERVICE_CHECK_DEVICE_NAME
 from .const import SERVICE_CLEAR_DEVICE_HISTORY
 from .const import SERVICE_CLEAR_DEVICE_HISTORY_V2
-from .const import SERVICE_CLEAR_DEVICE_LOGS
 from .const import SERVICE_CLEAR_IN_APP_NOTIFICATION
 from .const import SERVICE_CLEAR_IN_APP_NOTIFICATIONS
 from .const import SERVICE_CREATE_ACCESS_CODE
@@ -76,7 +75,6 @@ from .const import SERVICE_GET_ACCESS_CODE_STATUS
 from .const import SERVICE_GET_ACCESS_CODES
 from .const import SERVICE_GET_AUTOMATIC_UPDATE_SETTINGS
 from .const import SERVICE_GET_DEVICE_HISTORY
-from .const import SERVICE_GET_DEVICE_LOGS
 from .const import SERVICE_GET_DEVICE_METADATA_V1
 from .const import SERVICE_GET_DEVICE_NOTIFICATIONS
 from .const import SERVICE_GET_DEVICE_PROOF_OF_STATUS
@@ -159,7 +157,6 @@ _TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
         "users/me/inappnotifications",
         "config_entry_id",
     ),
-    SERVICE_GET_DEVICE_LOGS: ("get", "logs/devices/{id}", "device_id"),
     SERVICE_GET_DEVICE_HISTORY: ("get", "devices_v4/{id}/history_v4", "device_id"),
     SERVICE_GET_HOME_HISTORY: ("get", "homes/{id}/history", "config_entry_id"),
     SERVICE_GET_HOME_HISTORY_V2: ("get", "homes/{id}/history_v2", "config_entry_id"),
@@ -181,7 +178,6 @@ _TEST_ENDPOINTS: dict[str, tuple[str, str, str]] = {
         "device_id",
     ),
     SERVICE_CHECK_DEVICE_NAME: ("get", "devices/checkdevicename", "config_entry_id"),
-    SERVICE_CLEAR_DEVICE_LOGS: ("delete", "logs/devices/{id}", "device_id"),
     SERVICE_CLEAR_DEVICE_HISTORY: ("delete", "devices/{id}/history", "device_id"),
     SERVICE_CLEAR_DEVICE_HISTORY_V2: ("delete", "devices/{id}/history_v2", "device_id"),
 }
@@ -193,7 +189,6 @@ _TEST_QUERY_FIELDS: dict[str, dict[str, Any]] = {
     SERVICE_GET_IN_APP_NOTIFICATIONS: dict.fromkeys(
         ("top", "startkey", "filter", "orderBy"), cv.string
     ),
-    SERVICE_GET_DEVICE_LOGS: {"pageSize": vol.Coerce(int), "recordId": vol.Coerce(int)},
     SERVICE_GET_HOME_HISTORY: _HOME_HISTORY_QUERY_FIELDS,
     SERVICE_GET_HOME_HISTORY_V2: _HOME_HISTORY_QUERY_FIELDS,
 }

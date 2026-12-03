@@ -681,7 +681,6 @@ shortlist.
 | `kwikset.get_device_notifications` | GET | `devices/{id}/devicenotification` | `device_id` |
 | `kwikset.set_device_notifications` | PATCH | `devices/{id}/devicenotification` | `device_id` |
 | `kwikset.get_in_app_notifications` | GET | `users/me/inappnotifications` | `config_entry_id` |
-| `kwikset.get_device_logs` | GET | `logs/devices/{id}` | `device_id` |
 | `kwikset.get_device_history` | GET | `devices_v4/{id}/history_v4` | `device_id` |
 | `kwikset.get_home_history` | GET | `homes/{id}/history` | `config_entry_id` |
 | `kwikset.get_home_history_v2` | GET | `homes/{id}/history_v2` | `config_entry_id` |
@@ -691,7 +690,6 @@ shortlist.
 | `kwikset.get_home_devices_v2` | GET | `homes_v2/{id}/devices` | `config_entry_id` |
 | `kwikset.set_cloud_attributes` | PATCH | `devices/{id}/thing-attributes` | `device_id` |
 | `kwikset.check_device_name` | GET | `devices/checkdevicename` | `config_entry_id`, `query` |
-| `kwikset.clear_device_logs` | DELETE | `logs/devices/{id}` | `device_id` |
 | `kwikset.clear_device_history` | DELETE | `devices/{id}/history` | `device_id` |
 | `kwikset.clear_device_history_v2` | DELETE | `devices/{id}/history_v2` | `device_id` |
 
@@ -759,23 +757,20 @@ filter/date syntax and server limits remain unverified.
 | --- | --- |
 | `get_in_app_notifications` | `top`, `startkey`, `filter`, `orderBy` (strings) |
 | `get_home_history`, `get_home_history_v2` | `startkey`, `top`, `fromdate`, `toDate`, `filter`, `orderby` (strings) |
-| `get_device_logs` | `pageSize`, `recordId` (integers, GDO SDK route) |
 
 Omitting `query` or using `{}` preserves the previous bodyless GET request.
 No pagination defaults are inferred. In-app notifications returned 403 on both
 HHI hosts for the tested account; optional query parameters have not been live
 validated as a remedy.
 
-The log GET/DELETE routes belong to the bundled garage-door SDK, using a separate
-GDO base URL and authentication client. The retained diagnostic actions still
-target the two lock API hosts; GDO routing/authentication is not implemented.
-They are not established as Halo Select log APIs. Their 403 responses on both
-lock hosts do not establish that the lock has no logs. See the request-format
-notes for the source trace and service distinction.
+The APK's log GET/DELETE routes belong to the bundled garage-door SDK, using a
+separate base URL and authentication client. They are excluded from this
+integration. The request-format notes retain the source trace explaining why
+these routes are unrelated to Halo Select lock history.
 
-`clear_device_logs`, `clear_device_history`, and `clear_device_history_v2` send
+`clear_device_history` and `clear_device_history_v2` send
 one bodyless DELETE to their respective vendor routes. They can irreversibly
-remove vendor logs/history; the exact deletion scope and effects remain
+remove vendor history; the exact deletion scope and effects remain
 unverified. They do not delete HA recorder/logbook data or explicitly clear HA's
 cached history. Subsequent cloud events/polling may reflect the vendor-side
 changes. An HTTP success alone does not establish which records were removed;

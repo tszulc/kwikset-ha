@@ -683,24 +683,6 @@
                 }
             }
         },
-        "get_device_logs": {
-            "name": "Get GDO device logs (experimental)",
-            "description": "Read the bundled garage-door SDK log route once. Static inspection found a separate GDO base URL/auth client; this is not established as Halo lock logging. The retained action still tests the two lock hosts and returns raw status/body.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "use_app_endpoint": {
-                    "name": "Use app endpoint",
-                    "description": "Use the mobile app API host for this request only. Defaults to false."
-                },
-                "query": {
-                    "name": "Query parameters",
-                    "description": "Optional GDO SDK integer query parameters: pageSize and recordId. These belong to the separate garage-door client; the two lock API hosts do not establish a working log request."
-                }
-            }
-        },
         "get_device_history": {
             "name": "Get device history (experimental)",
             "description": "Read raw per-lock history using the route behind the existing history sensors. Sends one request and returns HTTP status and the raw body without changing HA history state.",
@@ -848,20 +830,6 @@
                 "query": {
                     "name": "Query parameters",
                     "description": "Nonempty object of string query parameters. The APK uses devicename (for example, {\"devicename\": \"Front Door\"}); the response includes data[].isdevicenamexists. Live behavior still needs validation."
-                }
-            }
-        },
-        "clear_device_logs": {
-            "name": "Clear GDO device logs (experimental)",
-            "description": "Send one bodyless DELETE to the bundled garage-door SDK log route. The action retains the two lock hosts; GDO routing/auth is not implemented. This can delete vendor data if accepted; no retries or redirects. HA logs are not cleared.",
-            "fields": {
-                "device_id": {
-                    "name": "Device",
-                    "description": "The Kwikset lock device."
-                },
-                "use_app_endpoint": {
-                    "name": "Use app endpoint",
-                    "description": "Use the mobile app API host for this request only. Defaults to false."
                 }
             }
         },
