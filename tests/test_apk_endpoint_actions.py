@@ -13,6 +13,7 @@ from aiohttp.resolver import ThreadedResolver
 from aiokwikset import API
 from homeassistant.exceptions import HomeAssistantError
 
+from custom_components.kwikset.const import CONF_HOME_ID
 from custom_components.kwikset.device import KwiksetDeviceDataUpdateCoordinator
 from custom_components.kwikset.services import _test_endpoint_schema
 from custom_components.kwikset.services import async_setup_services
@@ -28,13 +29,31 @@ ENDPOINTS = [
     ("get_device_notifications", "GET", "devices/lock-id/devicenotification"),
     ("set_device_notifications", "PATCH", "devices/lock-id/devicenotification"),
     ("get_in_app_notifications", "GET", "users/me/inappnotifications"),
+    ("get_device_logs", "GET", "logs/devices/lock-id"),
+    ("get_device_history", "GET", "devices_v4/lock-id/history_v4"),
+    ("get_home_history", "GET", "homes/home-id/history"),
+    ("get_home_history_v2", "GET", "homes/home-id/history_v2"),
+    (
+        "clear_in_app_notification",
+        "DELETE",
+        "users/me/inappnotifications/notification-1",
+    ),
+    ("clear_in_app_notifications", "DELETE", "users/me/inappnotifications"),
 ]
+
+CONFIG_ENTRY_ACTIONS = {
+    "get_in_app_notifications",
+    "get_home_history",
+    "get_home_history_v2",
+    "clear_in_app_notification",
+    "clear_in_app_notifications",
+}
 
 
 @pytest.mark.parametrize(("action", "method", "path"), ENDPOINTS)
 @pytest.mark.parametrize("use_app_endpoint", [False, True])
 @pytest.mark.usefixtures("socket_enabled")
-async def test_registered_actions_over_http(
+async def test_registered_actions_over_http(  # noqa: PLR0915
     *,
     hass,
     mock_config_entry,
@@ -54,8 +73,11 @@ async def test_registered_actions_over_http(
         requests.append((request.method, request.path))
         assert request.headers["Authorization"] == "Bearer synthetic-token"
         assert request.headers["x-app-ver"] == "2.12.0"
-        if action != "get_in_app_notifications":
+        if action not in CONFIG_ENTRY_ACTIONS:
             assert request.headers["x-fw-ver"] == "1.2.3"
+        assert dict(request.query) == (
+            {"top": "17"} if action == "get_device_history" else {}
+        )
         if method == "PATCH":
             assert await request.json() == payload
         else:
@@ -83,6 +105,7 @@ async def test_registered_actions_over_http(
         coordinator.data = {"door_status": "Locked"}
         entry = MagicMock()
         entry.runtime_data.client = api
+        entry.data = {CONF_HOME_ID: "home-id"}
         resolve_device = MagicMock(return_value=coordinator)
         resolve_entry = MagicMock(return_value=entry)
         monkeypatch.setattr(
@@ -93,17 +116,21 @@ async def test_registered_actions_over_http(
         )
         async_setup_services(hass)
         fields = {"use_app_endpoint": use_app_endpoint}
-        fields[
-            "config_entry_id" if action == "get_in_app_notifications" else "device_id"
-        ] = "ha-target"
+        fields["config_entry_id" if action in CONFIG_ENTRY_ACTIONS else "device_id"] = (
+            "ha-target"
+        )
         if method == "PATCH":
             fields["payload"] = deepcopy(payload)
+        if action == "clear_in_app_notification":
+            fields["notification_id"] = "notification-1"
+        if action == "get_device_history":
+            fields["top"] = 17
         result = await hass.services.async_call(
             "kwikset", action, fields, blocking=True, return_response=True
         )
         assert result == {"http_status": 200, "response": reply}
         assert coordinator.data == {"door_status": "Locked"}
-        if action == "get_in_app_notifications":
+        if action in CONFIG_ENTRY_ACTIONS:
             resolve_entry.assert_called_once_with(hass, "ha-target")
             resolve_device.assert_not_called()
         else:
@@ -130,6 +157,13 @@ async def test_registered_actions_over_http(
     ],
 )
 @pytest.mark.usefixtures("socket_enabled")
+@pytest.mark.parametrize(
+    ("action", "path"),
+    [
+        ("set_brightness", "/prod_v1/devices/lock-id/brightness"),
+        ("clear_in_app_notifications", "/prod_v1/users/me/inappnotifications"),
+    ],
+)
 async def test_response_formats_and_failures(
     *,
     hass,
@@ -138,12 +172,17 @@ async def test_response_formats_and_failures(
     status,
     body,
     expected,
+    action,
+    path,
 ):
     """Never retry or redirect writes, and sanitize errors while accepting empty replies."""
     requests = []
 
     async def respond(request):
         requests.append(request.path)
+        if action == "clear_in_app_notifications":
+            assert request.method == "DELETE"
+            assert await request.read() == b""
         return web.Response(status=status, text=body, headers={"Location": "/redirect"})
 
     app = web.Application()
@@ -165,11 +204,18 @@ async def test_response_formats_and_failures(
             "custom_components.kwikset.services._resolve_coordinator",
             lambda *_: coordinator,
         )
+        entry = MagicMock()
+        entry.runtime_data.client = client
+        monkeypatch.setattr(
+            "custom_components.kwikset.services._resolve_config_entry", lambda *_: entry
+        )
         async_setup_services(hass)
         call = hass.services.async_call(
             "kwikset",
-            "set_brightness",
-            {"device_id": "ha-target", "payload": {}},
+            action,
+            {"device_id": "ha-target", "payload": {}}
+            if action == "set_brightness"
+            else {"config_entry_id": "ha-target"},
             blocking=True,
             return_response=True,
         )
@@ -183,11 +229,12 @@ async def test_response_formats_and_failures(
             }
             assert "private-error-payload" not in str(caught.value)
             coordinator._raise_auth_failed.assert_not_called()
-        assert requests == ["/prod_v1/devices/lock-id/brightness"]
+        assert requests == [path]
 
 
 @pytest.mark.parametrize("failure", [TimeoutError, OSError])
-async def test_uncertain_write_is_not_retried(hass, monkeypatch, failure):
+@pytest.mark.parametrize("action", ["set_secure_mode", "clear_in_app_notifications"])
+async def test_uncertain_write_is_not_retried(hass, monkeypatch, failure, action):
     token = "synthetic-token"
     client = MagicMock(id_token=token)
     client.async_check_token = AsyncMock()
@@ -198,12 +245,19 @@ async def test_uncertain_write_is_not_retried(hass, monkeypatch, failure):
         "custom_components.kwikset.services._resolve_coordinator",
         lambda *_: coordinator,
     )
+    entry = MagicMock()
+    entry.runtime_data.client = client
+    monkeypatch.setattr(
+        "custom_components.kwikset.services._resolve_config_entry", lambda *_: entry
+    )
     async_setup_services(hass)
     with pytest.raises(HomeAssistantError) as caught:
         await hass.services.async_call(
             "kwikset",
-            "set_secure_mode",
-            {"device_id": "ha-target", "payload": {}},
+            action,
+            {"device_id": "ha-target", "payload": {}}
+            if action == "set_secure_mode"
+            else {"config_entry_id": "ha-target"},
             blocking=True,
             return_response=True,
         )
@@ -214,8 +268,8 @@ async def test_uncertain_write_is_not_retried(hass, monkeypatch, failure):
 
 @pytest.mark.parametrize(("action", "method", "_path"), ENDPOINTS)
 def test_request_validation(action, method, _path):
-    schema = _test_endpoint_schema(action, method.lower())
-    target = "config_entry_id" if action == "get_in_app_notifications" else "device_id"
+    schema = _test_endpoint_schema(action)
+    target = "config_entry_id" if action in CONFIG_ENTRY_ACTIONS else "device_id"
     valid = {target: "ha-target"}
     if method == "PATCH":
         with pytest.raises(vol.Invalid):
@@ -224,6 +278,10 @@ def test_request_validation(action, method, _path):
             with pytest.raises(vol.Invalid):
                 schema({**valid, "payload": payload})
         valid["payload"] = {}
+    if action == "clear_in_app_notification":
+        with pytest.raises(vol.Invalid):
+            schema(valid)
+        valid["notification_id"] = "notification-1"
     assert schema(valid)["use_app_endpoint"] is False
     for extra in (
         {"url": "https://example.invalid"},
@@ -240,6 +298,70 @@ def test_request_validation(action, method, _path):
                 else "config_entry_id": "wrong-target"
             }
         )
-    if method == "GET":
+    if method != "PATCH":
         with pytest.raises(vol.Invalid):
             schema({**valid, "payload": {}})
+
+
+@pytest.mark.parametrize(
+    "notification_id", ["", ".", "..", " ", "id\n", "id with space"]
+)
+def test_invalid_notification_id(notification_id):
+    schema = _test_endpoint_schema("clear_in_app_notification")
+    with pytest.raises(vol.Invalid):
+        schema({"config_entry_id": "ha-target", "notification_id": notification_id})
+
+
+@pytest.mark.parametrize("top", [0, -1, "invalid", None])
+def test_invalid_history_limit(top):
+    schema = _test_endpoint_schema("get_device_history")
+    assert schema({"device_id": "ha-target"})["top"] == 200
+    with pytest.raises(vol.Invalid):
+        schema({"device_id": "ha-target", "top": top})
+
+
+@pytest.mark.usefixtures("socket_enabled")
+async def test_notification_id_is_a_single_path_segment(
+    hass,
+    aiohttp_server,
+    monkeypatch,
+):
+    requests = []
+
+    async def respond(request):
+        requests.append(request.raw_path)
+        assert request.method == "DELETE"
+        assert not request.query
+        assert await request.read() == b""
+        return web.Response(status=204)
+
+    app = web.Application()
+    app.router.add_route("*", "/{path:.*}", respond)
+    server = await aiohttp_server(app)
+    monkeypatch.setattr(
+        "custom_components.kwikset.services.API_BASE_URL",
+        str(server.make_url("/")).rstrip("/"),
+    )
+    async with ClientSession(
+        connector=TCPConnector(resolver=ThreadedResolver())
+    ) as session:
+        token = "synthetic-token"
+        client = MagicMock(websession=session, id_token=token)
+        client.async_check_token = AsyncMock()
+        entry = MagicMock()
+        entry.runtime_data.client = client
+        monkeypatch.setattr(
+            "custom_components.kwikset.services._resolve_config_entry", lambda *_: entry
+        )
+        async_setup_services(hass)
+        result = await hass.services.async_call(
+            "kwikset",
+            "clear_in_app_notification",
+            {"config_entry_id": "ha-target", "notification_id": "notice/a?b#c%2"},
+            blocking=True,
+            return_response=True,
+        )
+        assert result == {"http_status": 204, "response": None}
+        assert requests == [
+            "/prod_v1/users/me/inappnotifications/notice%2Fa%3Fb%23c%252"
+        ]

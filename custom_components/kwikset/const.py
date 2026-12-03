@@ -110,6 +110,12 @@ SERVICE_SET_AUTOMATIC_UPDATE_SETTINGS: Final = "set_automatic_update_settings"
 SERVICE_GET_DEVICE_NOTIFICATIONS: Final = "get_device_notifications"
 SERVICE_SET_DEVICE_NOTIFICATIONS: Final = "set_device_notifications"
 SERVICE_GET_IN_APP_NOTIFICATIONS: Final = "get_in_app_notifications"
+SERVICE_GET_DEVICE_LOGS: Final = "get_device_logs"
+SERVICE_GET_DEVICE_HISTORY: Final = "get_device_history"
+SERVICE_GET_HOME_HISTORY: Final = "get_home_history"
+SERVICE_GET_HOME_HISTORY_V2: Final = "get_home_history_v2"
+SERVICE_CLEAR_IN_APP_NOTIFICATION: Final = "clear_in_app_notification"
+SERVICE_CLEAR_IN_APP_NOTIFICATIONS: Final = "clear_in_app_notifications"
 
 # Auto-lock delay options (seconds) — must match aiokwikset.const.AUTOLOCK_DELAY_VALID
 AUTOLOCK_DELAY_VALID: Final[tuple[int, ...]] = (15, 30, 60, 180, 300, 600, 1500)

@@ -665,7 +665,7 @@ firmware installation. The work-in-progress label is intentional.
 
 ### Experimental APK endpoint actions
 
-These seven actions expose the remaining shortlisted routes from the
+These actions expose selected routes from the
 [Weiser APK inventory](docs/weiser-apk-endpoints.md) for manual testing. Their
 request body formats, value ranges, device support, and effects have not been
 validated. They are actions only; no corresponding switches or number entities
@@ -681,6 +681,12 @@ shortlist.
 | `kwikset.get_device_notifications` | GET | `devices/{id}/devicenotification` | `device_id` |
 | `kwikset.set_device_notifications` | PATCH | `devices/{id}/devicenotification` | `device_id` |
 | `kwikset.get_in_app_notifications` | GET | `users/me/inappnotifications` | `config_entry_id` |
+| `kwikset.get_device_logs` | GET | `logs/devices/{id}` | `device_id` |
+| `kwikset.get_device_history` | GET | `devices_v4/{id}/history_v4` | `device_id` |
+| `kwikset.get_home_history` | GET | `homes/{id}/history` | `config_entry_id` |
+| `kwikset.get_home_history_v2` | GET | `homes/{id}/history_v2` | `config_entry_id` |
+| `kwikset.clear_in_app_notification` | DELETE | `users/me/inappnotifications/{notification_id}` | `config_entry_id`, `notification_id` |
+| `kwikset.clear_in_app_notifications` | DELETE | `users/me/inappnotifications` | `config_entry_id` |
 
 Reload the integration after installation, then use **Developer Tools → Actions**.
 For example, start with a read:
@@ -697,9 +703,40 @@ app before trying a write; `enabled`, brightness ranges, and notification fields
 must not be assumed. Writes can change real device/account settings, including
 access behavior for secure mode and firmware policy for automatic-update settings.
 In-app notifications are account-wide even though a home config entry selects
-the credentials.
+the credentials. `clear_in_app_notification` deletes the notification identified
+by `notification_id` from `get_in_app_notifications`; the ID is URL-encoded as one
+path segment. `clear_in_app_notifications` deletes the account's entire in-app
+notification inbox, across homes. Both send a bodyless DELETE, without changing
+the device notification preferences or clearing device logs/history. They can
+remove information from the vendor app, so inspect the inbox before testing.
 
-All seven accept `use_app_endpoint: true` to use
+`get_device_history` returns the raw cloud response behind the existing history
+sensors, with an optional positive `top` limit (default 200). It does not update
+HA's cached history. Home-history v1/v2 are separate diagnostic reads using the
+home ID from the selected config entry; their response layouts and pagination
+have not been established. Device logs use an obfuscated APK interface whose
+base URL and meaning remain unverified. The two existing API hosts can be compared,
+but a failed lookup does not establish that the lock has no logs. No log/history
+deletion actions are included.
+
+For a home-wide history read:
+
+```yaml
+action: kwikset.get_home_history_v2
+data:
+  config_entry_id: YOUR_KWIKSET_CONFIG_ENTRY_ID
+```
+
+To clear one notification after inspecting its exact ID:
+
+```yaml
+action: kwikset.clear_in_app_notification
+data:
+  config_entry_id: YOUR_KWIKSET_CONFIG_ENTRY_ID
+  notification_id: 'EXACT_ID_FROM_GET_IN_APP_NOTIFICATIONS'
+```
+
+All these actions accept `use_app_endpoint: true` to use
 `https://app-endpoint.prod.kwikset.com/`; otherwise they use the integration's
 default host under `/prod_v1/`. Device requests include the available app/lock
 metadata headers described below. Secondary authorization is not added.
