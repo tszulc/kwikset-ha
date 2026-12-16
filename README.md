@@ -1003,6 +1003,12 @@ Investigation notes and the preserved static route catalog are available in
 [Weiser API investigation](docs/weiser-api-investigation.md). Supported read-only diagnostic
 actions remain available for further debugging.
 
+### Lock events after a reload
+
+The first history response triggers an event only if its timestamp is later
+than startup. The cloud reports whole seconds, so an action during the same
+second as startup can be skipped to avoid replaying an earlier action.
+
 ### Access-code programming confirmation
 
 `create_access_code`, `edit_access_code`, `enable_access_code`,

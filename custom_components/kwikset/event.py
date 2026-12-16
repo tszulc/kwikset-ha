@@ -47,8 +47,6 @@ _EVENT_MAP: dict[str, str] = {
 }
 
 # Sentinel for "no event seen yet" — distinct from any real API event ID.
-# Using -1 instead of None allows the first real event (including those
-# synthesized from websocket data) to always trigger.
 _UNSET_EVENT_ID: int = -1
 
 
@@ -124,11 +122,9 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
 
         """
         super().__init__("lock_event", coordinator)
-        # Seed with the current latest event ID so the first coordinator
-        # update (same data) does not spuriously fire.  When no history
-        # is available, the sentinel _UNSET_EVENT_ID ensures the very
-        # first real event (API or websocket-synthesized) will fire.
-        self._started_at = int(time())
+        # History has whole-second precision. An event in the startup second
+        # could precede a reload, so only fire on a strictly later first sample.
+        self._started_at = time()
         events = coordinator.history_events
         self._last_event_id: int | None = (
             events[0].get("id", _UNSET_EVENT_ID) if events else _UNSET_EVENT_ID
@@ -139,8 +135,7 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
         """Handle updated data from the coordinator.
 
         Compares the latest event ID against the previously seen ID.
-        If different and we have a previous ID (not initial load),
-        fires a new event via _trigger_event.
+        Suppress ambiguous startup history and duplicate IDs.
 
         Must call _trigger_event() BEFORE super()._handle_coordinator_update()
         because the parent calls async_write_ha_state(), which reads the
@@ -165,7 +160,7 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
             if event_type is None:
                 LOGGER.debug("Ignoring unknown lock event %r", raw_event)
             elif not first or (
-                isinstance(timestamp, (int, float)) and timestamp >= self._started_at
+                isinstance(timestamp, (int, float)) and timestamp > self._started_at
             ):
                 self._trigger_event(
                     event_type,
