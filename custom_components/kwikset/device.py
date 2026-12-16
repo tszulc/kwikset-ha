@@ -27,6 +27,7 @@ from re import fullmatch
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import NoReturn
+from typing import NotRequired
 from typing import TypedDict
 from typing import TypeVar
 
@@ -104,6 +105,7 @@ class AccessCodeEntry(TypedDict):
     name: str
     code: str
     schedule_type: str
+    schedule: NotRequired[dict[str, Any] | None]
     enabled: bool
     source: str
     created_at: str | None
@@ -178,6 +180,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._firmware_offer_available: bool | None = None
         self._last_history_events: list[dict[str, Any]] = []
         self._history_failure_count: int = 0
+
+        # Lock-assigned slots are unknown until the create reply arrives.
+        self.access_code_lock = asyncio.Lock()
 
         # Access code tracking
         self._access_code_store: Store | None = access_code_store
@@ -845,17 +850,18 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Return observed slots separately from saved HA programming metadata."""
         store = self._access_code_store_data.get(self.device_id, {})
         snapshot = store.get("__discovery")
+        codes = self.access_codes
         if snapshot is None:
             # Older versions persisted only confirmed device-sourced entries.
             return {
-                int(key): self.access_codes[int(key)]
+                int(key): codes[int(key)]
                 for key, value in store.items()
                 if key.isdecimal() and value.get("source") == "device"
             }
         observed: dict[int, AccessCodeEntry] = {}
         for key, name in snapshot["slots"].items():
             index = int(key)
-            entry = self.access_codes.get(index)
+            entry = codes.get(index)
             if entry is not None:
                 observed[index] = {**entry, "name": name, "code": ""}
         return observed
@@ -864,33 +870,10 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def discovered_access_code_count(self) -> int | None:
         """Return discovery-backed count, unknown until there is device evidence."""
         store = self._access_code_store_data.get(self.device_id, {})
-        if "__discovery" not in store and not self.discovered_access_codes:
+        observed = self.discovered_access_codes
+        if "__discovery" not in store and not observed:
             return None
-        return len(self.discovered_access_codes)
-
-    # -------------------------------------------------------------------------
-    # Home User Properties
-    # -------------------------------------------------------------------------
-
-    @property
-    def home_user_count(self) -> int:
-        """Return the number of shared users in the home."""
-        if (
-            hasattr(self.config_entry, "runtime_data")
-            and self.config_entry.runtime_data is not None
-        ):
-            return len(self.config_entry.runtime_data.home_users)
-        return 0
-
-    @property
-    def home_users(self) -> list[dict[str, Any]]:
-        """Return the list of shared home users."""
-        if (
-            hasattr(self.config_entry, "runtime_data")
-            and self.config_entry.runtime_data is not None
-        ):
-            return self.config_entry.runtime_data.home_users
-        return []
+        return len(observed)
 
     # -------------------------------------------------------------------------
     # Access Code Slot Parsing
@@ -1066,6 +1049,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 schedule_type=entry.get("schedule_type", "all_day"),
                 enabled=entry.get("enabled", True),
                 source=entry["source"],
+                schedule=entry.get("schedule"),
                 created_at=entry.get("created_at"),
                 last_updated=entry.get("last_updated"),
             )
@@ -1078,6 +1062,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         code: str,
         schedule_type: str,
         enabled: bool = True,
+        *,
+        schedule: dict[str, Any] | None = None,
     ) -> None:
         """Track an HA-managed access code in persistent store."""
         now = datetime.now(tz=UTC).isoformat()
@@ -1091,6 +1077,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             "name": name,
             "code": code,
             "schedule_type": schedule_type,
+            "schedule": schedule,
             "enabled": enabled,
             "source": "ha",
             "created_at": created_at,
@@ -1098,21 +1085,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         }
 
         await self._async_save_store()
-
-    async def async_update_access_code_enabled(self, slot: int, enabled: bool) -> None:
-        """Update enabled status for an existing tracked code."""
-        device_store = self._access_code_store_data.get(self.device_id, {})
-        entry = device_store.get(str(slot))
-        if entry:
-            entry["enabled"] = enabled
-            entry["last_updated"] = datetime.now(tz=UTC).isoformat()
-            await self._async_save_store()
-        else:
-            LOGGER.debug(
-                "Cannot update enabled status for untracked slot %d on %s",
-                slot,
-                self.device_id,
-            )
 
     async def async_remove_access_code(self, slot: int) -> None:
         """Remove a tracked access code from persistent store."""
@@ -1125,11 +1097,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             await self._async_save_store()
         self._device_reported_slots.pop(slot, None)
         self.async_update_listeners()
-
-    async def async_remove_all_access_codes(self) -> None:
-        """Remove all tracked access codes for this device."""
-        if self._access_code_store_data.pop(self.device_id, None) is not None:
-            await self._async_save_store()
 
     async def _async_save_store(self) -> None:
         """Persist access code metadata to disk."""
@@ -1654,6 +1621,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self, slots: list[dict[str, Any]]
     ) -> None:
         """Persist only confirmed device metadata, preserving HA-managed entries."""
+        if not any(slot["status"] in {"occupied", "unavailable"} for slot in slots):
+            return
         device_store = self._access_code_store_data.setdefault(self.device_id, {})
         previous = device_store.get("__discovery")
         observed = (
@@ -1792,7 +1761,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> AccessCodeResult:
         """Disable an access code on the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
+        result = await self._async_access_code_mutation(
             self.api_client.device.disable_access_code,  # type: ignore[attr-defined]
             self.device_id,
             code,
@@ -1800,7 +1769,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             schedule,
             slot,
         )
-        LOGGER.debug("Access code disabled for %s slot %d", self.device_id, slot)
+        LOGGER.debug(
+            "Access code disable submitted for %s slot %d", self.device_id, slot
+        )
         return result
 
     async def enable_access_code(
@@ -1812,7 +1783,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> AccessCodeResult:
         """Enable an access code on the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
+        result = await self._async_access_code_mutation(
             self.api_client.device.enable_access_code,  # type: ignore[attr-defined]
             self.device_id,
             code,
@@ -1820,7 +1791,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             schedule,
             slot,
         )
-        LOGGER.debug("Access code enabled for %s slot %d", self.device_id, slot)
+        LOGGER.debug(
+            "Access code enable submitted for %s slot %d", self.device_id, slot
+        )
         return result
 
     async def delete_access_code(self, slot: int) -> dict[str, Any]:
@@ -1838,16 +1811,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         LOGGER.debug(
             "Access-code delete submitted for %s slot %d", self.device_id, slot
         )
-        return result
-
-    async def delete_all_access_codes(self) -> dict[str, Any]:
-        """Delete all access codes from the device."""
-        assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
-            self.api_client.device.delete_all_access_codes,  # type: ignore[attr-defined]
-            self.device_id,
-        )
-        LOGGER.debug("All access codes deleted from %s", self.device_id)
         return result
 
     def set_update_interval(self, interval: timedelta) -> None:

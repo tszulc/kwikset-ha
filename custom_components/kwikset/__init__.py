@@ -88,7 +88,15 @@ class KwiksetRuntimeData:
     known_devices: set[str] = field(default_factory=set)
     cancel_device_discovery: Callable[[], None] | None = None
     websocket_subscribed: bool = False
-    home_users: list[dict[str, Any]] = field(default_factory=list)
+    home_users: list[dict[str, Any]] | None = None
+    on_users_changed: Callable[[], None] | None = None
+
+    @callback
+    def update_home_users(self, users: list[dict[str, Any]]) -> None:
+        """Notify the home sensor independently of lock availability."""
+        self.home_users = users
+        if self.on_users_changed:
+            self.on_users_changed()
 
 
 # Type alias for typed ConfigEntry access (PEP 695)
@@ -418,11 +426,12 @@ async def _async_get_access_code_store(
 ) -> tuple[Store, dict[str, dict[str, Any]]]:
     """Load or retrieve the shared access code store."""
     domain_data = hass.data.setdefault(DOMAIN, {})
-    if "access_code_store" not in domain_data:
-        ac_store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        ac_data = await ac_store.async_load() or {}
-        domain_data["access_code_store"] = ac_store
-        domain_data["access_code_data"] = ac_data
+    async with domain_data.setdefault("access_code_lock", asyncio.Lock()):
+        if "access_code_store" not in domain_data:
+            ac_store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+            ac_data = await ac_store.async_load() or {}
+            domain_data["access_code_store"] = ac_store
+            domain_data["access_code_data"] = ac_data
 
     return domain_data["access_code_store"], domain_data["access_code_data"]
 
@@ -501,7 +510,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     )
 
     # Fetch home user list for sensor
-    home_users: list[dict[str, Any]] = []
+    home_users: list[dict[str, Any]] | None = None
     try:
         if client.home_user is not None:  # type: ignore[attr-defined]
             home_users = await client.home_user.get_users(entry.data[CONF_HOME_ID])  # type: ignore[attr-defined]
@@ -609,6 +618,7 @@ async def _async_add_new_devices(
     ac_store = domain_data.get("access_code_store")
     ac_data = domain_data.get("access_code_data")
 
+    added = []
     for device in api_devices:
         device_id = device["deviceid"]
         if device_id in new_device_ids:
@@ -625,13 +635,19 @@ async def _async_add_new_devices(
             await coordinator.async_refresh()
             if not coordinator.last_update_success:
                 continue
+            added.append(device_id)
             runtime_data.devices[device_id] = coordinator
             runtime_data.known_devices.add(device_id)
+
+    if not added:
+        return
+    if runtime_data.websocket_subscribed:
+        _apply_websocket_poll_interval(entry)
 
     # Notify platforms to add entities for new devices
     hass.bus.async_fire(
         f"{DOMAIN}_new_device",
-        {"entry_id": entry.entry_id, "device_ids": list(new_device_ids)},
+        {"entry_id": entry.entry_id, "device_ids": added},
     )
 
 
@@ -662,8 +678,14 @@ async def _async_remove_stale_devices(
             LOGGER.debug("Removed device %s from registry", device_id)
 
         # Cleanup runtime data
-        runtime_data.devices.pop(device_id, None)
+        if coordinator := runtime_data.devices.pop(device_id, None):
+            await coordinator.async_shutdown()
         runtime_data.known_devices.discard(device_id)
+
+    hass.bus.async_fire(
+        f"{DOMAIN}_removed_device",
+        {"entry_id": entry.entry_id, "device_ids": list(removed_device_ids)},
+    )
 
 
 async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) -> None:
@@ -701,9 +723,10 @@ async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) 
         # Refresh home user list alongside device discovery
         try:
             if runtime_data.client.home_user is not None:  # type: ignore[attr-defined]
-                runtime_data.home_users = await runtime_data.client.home_user.get_users(  # type: ignore[attr-defined]
+                users = await runtime_data.client.home_user.get_users(  # type: ignore[attr-defined]
                     entry.data[CONF_HOME_ID]
                 )
+                runtime_data.update_home_users(users)
         except Exception:
             LOGGER.debug("Failed to refresh home users", exc_info=True)
 

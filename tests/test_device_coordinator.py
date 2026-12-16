@@ -793,38 +793,6 @@ class TestAccessCodeActions:
         api.device.get_access_codes.assert_not_called()
         assert result == {"data": []}
 
-    async def test_delete_all_access_codes(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test delete_all_access_codes calls API correctly."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(
-            return_value={"data": [], "total": 0, "issues": []}
-        )
-        api.device.delete_all_access_codes = AsyncMock(return_value={"data": []})
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-        )
-
-        await coordinator.async_config_entry_first_refresh()
-
-        result = await coordinator.delete_all_access_codes()
-
-        api.device.delete_all_access_codes.assert_called_once_with(
-            MOCK_DEVICE_ID,
-        )
-        assert result == {"data": []}
-
     async def test_create_access_code_auth_error(
         self,
         hass: HomeAssistant,
@@ -1797,38 +1765,6 @@ class TestAccessCodeTracking:
         assert codes[5]["created_at"] is not None
         mock_store.async_save.assert_called()
 
-    async def test_update_access_code_enabled(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test updating enabled status of a tracked code."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-        mock_store = MagicMock()
-        mock_store.async_save = AsyncMock()
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-            access_code_store=mock_store,
-            access_code_data={},
-        )
-
-        await coordinator.async_track_access_code(
-            slot=3, name="Cleaner", code="5678", schedule_type="weekly"
-        )
-        await coordinator.async_update_access_code_enabled(slot=3, enabled=False)
-
-        codes = coordinator.access_codes
-        assert codes[3]["enabled"] is False
-
     async def test_remove_access_code(
         self,
         hass: HomeAssistant,
@@ -1860,44 +1796,6 @@ class TestAccessCodeTracking:
 
         await coordinator.async_remove_access_code(slot=2)
         assert 2 not in coordinator.access_codes
-
-    async def test_remove_all_access_codes(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test removing all tracked access codes for a device."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-        mock_store = MagicMock()
-        mock_store.async_save = AsyncMock()
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-            access_code_store=mock_store,
-            access_code_data={},
-        )
-
-        await coordinator.async_track_access_code(
-            slot=1, name="A", code="1111", schedule_type="all_day"
-        )
-        await coordinator.async_track_access_code(
-            slot=2, name="B", code="2222", schedule_type="weekly"
-        )
-
-        assert coordinator.total_access_codes == 2
-
-        await coordinator.async_remove_all_access_codes()
-
-        assert coordinator.total_access_codes == 0
-        assert coordinator.occupied_slots == []
 
     async def test_total_access_codes_property(
         self,

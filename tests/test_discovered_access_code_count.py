@@ -207,3 +207,13 @@ async def test_discovery_count_ignores_stale_ha_slot_but_retains_pin_metadata(
     assert co.get_tracked_code(7)["code"] == "0000"
     await co.async_refresh()
     assert co.discovered_access_code_count == 6
+
+
+async def test_initial_timeouts_leave_inventory_unknown(hass, mock_api):
+    _, co = await _setup_entry_with_device(hass, mock_api)
+    co.async_capture_access_code_reply = AsyncMock(
+        return_value={"returned_index": None, "status": "timed_out", "reply": None}
+    )
+    await co.async_discover_access_codes(1, 2, wait_seconds=1)
+    assert co.discovered_access_code_count is None
+    assert "__discovery" not in co._access_code_store_data.get(co.device_id, {})

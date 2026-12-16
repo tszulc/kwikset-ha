@@ -422,6 +422,14 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         self.username = user_input[CONF_EMAIL]
         self.password = user_input[CONF_PASSWORD]
         self.save_password = user_input.get(CONF_SAVE_PASSWORD, False)
+        error = await self._async_authenticate()
+        if error:
+            return self.async_abort(reason=error)
+        if self.mfa_type:
+            if self.mfa_type == "CUSTOM_CHALLENGE":
+                return await self.async_step_custom_challenge_delivery()
+            return await self.async_step_mfa()
+
         return await self.async_step_select_home()
 
     async def async_step_select_home(
@@ -429,14 +437,6 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Handle home selection."""
         if user_input is None or CONF_HOME_ID not in user_input:
-            error = await self._async_authenticate()
-            if error:
-                return self.async_abort(reason=error)
-            if self.mfa_type:
-                if self.mfa_type == "CUSTOM_CHALLENGE":
-                    return await self.async_step_custom_challenge_delivery()
-                return await self.async_step_mfa()
-
             # Get available homes (excluding already configured ones)
             existing_homes = [
                 entry.data[CONF_HOME_ID] for entry in self._async_current_entries()

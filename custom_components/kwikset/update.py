@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from homeassistant.components.update import UpdateDeviceClass
 from homeassistant.components.update import UpdateEntity
 from homeassistant.components.update import UpdateEntityFeature
-from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -18,6 +17,8 @@ from .const import DOMAIN
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .device import FirmwareUpdateStartUncertainError
 from .entity import KwiksetEntity
+from .entity import async_watch_devices
+from .entity import async_when_firmware_known
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -33,20 +34,15 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Add experimental update entities for locks reporting availability."""
-    known_ids: set[str] = set()
 
     @callback
-    def add_devices(_event: Event | None = None) -> None:
-        for device_id, coordinator in entry.runtime_data.devices.items():
-            if (
-                device_id not in known_ids
-                and coordinator.firmware_update_available is not None
-            ):
-                known_ids.add(device_id)
-                async_add_entities([KwiksetFirmwareUpdate(coordinator)])
+    def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
+        async_when_firmware_known(
+            coordinator,
+            lambda: async_add_entities([KwiksetFirmwareUpdate(coordinator)]),
+        )
 
-    add_devices()
-    entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_new_device", add_devices))
+    async_watch_devices(hass, entry, add)
 
 
 class KwiksetFirmwareUpdate(KwiksetEntity, UpdateEntity):

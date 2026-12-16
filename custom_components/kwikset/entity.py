@@ -11,15 +11,72 @@ Quality Scale:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import Event
+from homeassistant.core import HomeAssistant
+from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 
 if TYPE_CHECKING:
+    from . import KwiksetConfigEntry
     from .device import KwiksetDeviceDataUpdateCoordinator
+
+
+@callback
+def async_watch_devices(
+    hass: HomeAssistant,
+    entry: KwiksetConfigEntry,
+    add: Callable[[KwiksetDeviceDataUpdateCoordinator], None],
+) -> None:
+    """Add entities once per coordinator, including replacements with the same ID."""
+    devices = entry.runtime_data.devices
+    known: dict[str, KwiksetDeviceDataUpdateCoordinator] = {}
+
+    @callback
+    def sync(event: Event | None = None) -> None:
+        if event and event.data.get("entry_id") != entry.entry_id:
+            return
+        for device_id in known.keys() - devices.keys():
+            del known[device_id]
+        for device_id, coordinator in devices.items():
+            if known.get(device_id) is not coordinator:
+                add(coordinator)
+                known[device_id] = coordinator
+
+    sync()
+    for change in ("new_device", "removed_device"):
+        entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_{change}", sync))
+
+
+@callback
+def async_when_firmware_known(
+    coordinator: KwiksetDeviceDataUpdateCoordinator,
+    add: Callable[[], None],
+) -> None:
+    """Wait for the first explicit availability flag, including false."""
+    if coordinator.firmware_update_available is not None:
+        add()
+        return
+
+    @callback
+    def check() -> None:
+        if coordinator.firmware_update_available is not None:
+            remove()
+            entry = coordinator.config_entry
+            if (
+                entry.state
+                in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS)
+                and entry.runtime_data.devices.get(coordinator.device_id) is coordinator
+            ):
+                add()
+
+    remove = coordinator.async_add_listener(check)
 
 
 class KwiksetEntity(CoordinatorEntity["KwiksetDeviceDataUpdateCoordinator"]):

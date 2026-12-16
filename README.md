@@ -65,7 +65,7 @@ A custom Home Assistant integration for [Kwikset Smart Locks](https://www.kwikse
 - **Autolock**: Toggle automatic locking and configure its supported delay
 
 ### Access and History
-- **Access Codes**: Create, edit, enable, disable, and delete individual keypad codes, with WebSocket confirmation for create/edit/delete
+- **Access Codes**: Create, edit, enable, disable, and delete individual keypad codes, with WebSocket confirmation for all five actions
 - **Code Schedules**: Submit all-day, date-range, weekly, and one-time access schedules; compatibility beyond the validated programming flows still needs testing
 - **Code Discovery**: Discover observed slot names and occupancy without retrieving PINs; counts are last-known lower bounds
 - **Lock History**: Last-event sensors and lock/unlock/jam events use cloud history, including user and method when supplied
@@ -1003,9 +1003,16 @@ Investigation notes and the preserved static route catalog are available in
 [Weiser API investigation](docs/weiser-api-investigation.md). Supported read-only diagnostic
 actions remain available for further debugging.
 
+### Lock events after a reload
+
+The first history response triggers an event only if its timestamp is later
+than startup. The cloud reports whole seconds, so an action during the same
+second as startup can be skipped to avoid replaying an earlier action.
+
 ### Access-code programming confirmation
 
-`create_access_code`, `edit_access_code`, and `delete_access_code` attach a listener
+`create_access_code`, `edit_access_code`, `enable_access_code`,
+`disable_access_code`, and `delete_access_code` attach a listener
 before submitting the request and wait up to 20 seconds after the HTTP ACK for a
 WebSocket reply with the same operation token. An active WebSocket connection is
 required. Only an explicit boolean sync-success flag confirms the outcome;
@@ -1017,7 +1024,14 @@ command when available). Status is `confirmed`, `failed`, `unconfirmed` (timeout
 or `missing_token`. Metadata changes only on confirmed success. A confirmation
 failure or timeout preserves existing metadata. An unconfirmed request may still
 have reached the lock: use discovery/the app before retrying. The integration
-does not automatically resubmit create/edit/delete on a request failure.
+does not automatically resubmit programming actions on a request failure.
+
+Programming actions run one at a time per lock, including the inventory refresh.
+Actions on different locks can run concurrently.
+
+Confirmed changes save the full schedule for later enable and disable calls.
+For older weekly or date-range codes, supply both `start_time` and `end_time`
+along with the weekdays or dates on the first toggle. Confirmed overrides replace the saved values.
 
 Confirmed actions refresh discovery and return a separate `discovery_status` of
 `completed`, `unconfirmed`, or `failed`. A discovery problem does not turn a

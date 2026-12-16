@@ -13,19 +13,19 @@ Quality Scale:
 
 from __future__ import annotations
 
+from time import time
 from typing import TYPE_CHECKING
 
 from homeassistant.components.event import EventEntity
-from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
 from .const import LOGGER
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .entity import KwiksetEntity
+from .entity import async_watch_devices
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -47,8 +47,6 @@ _EVENT_MAP: dict[str, str] = {
 }
 
 # Sentinel for "no event seen yet" — distinct from any real API event ID.
-# Using -1 instead of None allows the first real event (including those
-# synthesized from websocket data) to always trigger.
 _UNSET_EVENT_ID: int = -1
 
 
@@ -68,23 +66,12 @@ async def async_setup_entry(
         async_add_entities: Callback to add entities to HA.
 
     """
-    devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices(_event: Event | None = None) -> None:
-        """Add event entities for newly discovered devices."""
-        if new_ids := set(devices.keys()) - known_ids:
-            async_add_entities(KwiksetLockEvent(devices[d]) for d in new_ids)
-            known_ids.update(new_ids)
-            LOGGER.debug("Added event entities for devices: %s", new_ids)
+    def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
+        async_add_entities([KwiksetLockEvent(coordinator)])
 
-    _async_add_new_devices()
-
-    # Gold tier: dynamic_devices — listen for runtime discoveries
-    entry.async_on_unload(
-        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
-    )
+    async_watch_devices(hass, entry, add)
 
 
 class KwiksetLockEvent(KwiksetEntity, EventEntity):
@@ -109,7 +96,7 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
         Platinum: __slots__ for memory efficiency, strict_typing
     """
 
-    __slots__ = ("_last_event_id",)
+    __slots__ = ("_last_event_id", "_started_at")
 
     # No EventDeviceClass.LOCK exists — omit device_class (stays None)
     _attr_event_types: list[str] = [  # noqa: RUF012
@@ -135,10 +122,9 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
 
         """
         super().__init__("lock_event", coordinator)
-        # Seed with the current latest event ID so the first coordinator
-        # update (same data) does not spuriously fire.  When no history
-        # is available, the sentinel _UNSET_EVENT_ID ensures the very
-        # first real event (API or websocket-synthesized) will fire.
+        # History has whole-second precision. An event in the startup second
+        # could precede a reload, so only fire on a strictly later first sample.
+        self._started_at = time()
         events = coordinator.history_events
         self._last_event_id: int | None = (
             events[0].get("id", _UNSET_EVENT_ID) if events else _UNSET_EVENT_ID
@@ -149,8 +135,7 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
         """Handle updated data from the coordinator.
 
         Compares the latest event ID against the previously seen ID.
-        If different and we have a previous ID (not initial load),
-        fires a new event via _trigger_event.
+        Suppress ambiguous startup history and duplicate IDs.
 
         Must call _trigger_event() BEFORE super()._handle_coordinator_update()
         because the parent calls async_write_ha_state(), which reads the
@@ -165,36 +150,27 @@ class KwiksetLockEvent(KwiksetEntity, EventEntity):
         latest_id = latest.get("id")
 
         if latest_id != self._last_event_id:
-            if self._last_event_id == _UNSET_EVENT_ID:
-                # First time history data arrived after startup — seed
-                # the event ID without firing to avoid spurious events
-                # for stale historical data.
-                LOGGER.debug(
-                    "Seeding initial event ID for %s: %s (not firing)",
-                    self.coordinator.device_name,
-                    latest_id,
-                )
-            else:
-                # New event detected — map API event name to our event type
-                raw_event = latest.get("event", "")
-                event_type = _EVENT_MAP.get(raw_event, EVENT_LOCKED)
-
+            first = self._last_event_id == _UNSET_EVENT_ID
+            self._last_event_id = latest_id
+            timestamp = latest.get("timestamp")
+            raw_event = latest.get("event")
+            event_type = (
+                _EVENT_MAP.get(raw_event) if isinstance(raw_event, str) else None
+            )
+            if event_type is None:
+                LOGGER.debug("Ignoring unknown lock event %r", raw_event)
+            elif not first or (
+                isinstance(timestamp, (int, float)) and timestamp > self._started_at
+            ):
                 self._trigger_event(
                     event_type,
                     {
                         "user": latest.get("user"),
                         "event_type": latest.get("eventtype"),
-                        "timestamp": latest.get("timestamp"),
+                        "timestamp": timestamp,
                         "event_category": latest.get("eventcategory"),
                         "device_name": latest.get("devicename"),
                     },
                 )
-                LOGGER.debug(
-                    "Lock event fired for %s: %s by %s",
-                    self.coordinator.device_name,
-                    event_type,
-                    latest.get("user"),
-                )
 
-        self._last_event_id = latest_id
         super()._handle_coordinator_update()

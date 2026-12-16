@@ -1708,3 +1708,22 @@ class TestWebSocketSubscription:
         # triggered by the door status change (Locked → Unlocked).
         async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=15))
         await hass.async_block_till_done()
+
+
+async def test_concurrent_entries_share_one_store(hass):
+    import asyncio
+
+    from custom_components.kwikset import _async_get_access_code_store
+
+    async def load():
+        await asyncio.sleep(0)
+        return {}
+
+    with patch("custom_components.kwikset.Store") as store:
+        store.return_value.async_load = AsyncMock(side_effect=load)
+        first, second = await asyncio.gather(
+            _async_get_access_code_store(hass), _async_get_access_code_store(hass)
+        )
+        store.return_value.async_load.assert_awaited_once()
+        assert first[0] is second[0]
+        assert first[1] is second[1]

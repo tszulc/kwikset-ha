@@ -199,16 +199,7 @@ SERVICE_DISABLE_ACCESS_CODE_SCHEMA = vol.Schema(
     }
 )
 
-SERVICE_ENABLE_ACCESS_CODE_SCHEMA = vol.Schema(
-    {  # type: ignore[misc]
-        vol.Required("device_id"): cv.string,
-        vol.Required("slot"): vol.All(vol.Coerce(int), vol.Range(min=0, max=255)),
-        vol.Optional("code"): vol.All(cv.string, vol.Match(r"^\d{4,8}$")),
-        vol.Optional("name"): cv.string,
-        vol.Optional("schedule_type"): vol.In(_VALID_SCHEDULE_TYPES),
-        **_SCHEDULE_FIELDS,
-    }
-)
+SERVICE_ENABLE_ACCESS_CODE_SCHEMA = SERVICE_DISABLE_ACCESS_CODE_SCHEMA
 
 SERVICE_DELETE_ACCESS_CODE_SCHEMA = vol.Schema(
     {
@@ -539,83 +530,77 @@ def _build_schedule(data: dict[str, Any]) -> AccessCodeSchedule:
 
 
 def _resolve_stored_code_params(
-    coordinator: KwiksetDeviceDataUpdateCoordinator,
-    data: dict[str, Any],
-) -> tuple[str, str, AccessCodeSchedule]:
-    """Resolve code, name, and schedule from stored data with optional overrides.
-
-    For disable/enable calls that only provide device_id + slot, this looks up
-    the stored access code metadata. Any fields explicitly provided in the
-    service call data override the stored values.
-
-    Args:
-        coordinator: Device coordinator with access code store.
-        data: Service call data (slot required; code/name/schedule_type optional).
-
-    Returns:
-        Tuple of (code, name, schedule).
-
-    Raises:
-        HomeAssistantError: If the code cannot be resolved
-            (not tracked and not provided).
-
-    """
+    coordinator: KwiksetDeviceDataUpdateCoordinator, data: dict[str, Any]
+) -> dict[str, Any]:
+    """Merge explicit toggle fields over the last confirmed programming data."""
     slot = data["slot"]
     tracked = coordinator.get_tracked_code(slot)
-
-    # Resolve code: override > stored > error
-    code: str | None = data.get("code")
-    if code is None and tracked is not None:
-        code = tracked.get("code", "")
-    if not code:
+    params: dict[str, Any] = {}
+    if tracked:
+        params.update(code=tracked["code"], name=tracked["name"])
+        params["schedule_type"] = tracked["schedule_type"]
+        if (
+            data.get("schedule_type", tracked["schedule_type"])
+            == tracked["schedule_type"]
+        ):
+            saved = tracked.get("schedule")
+            if (
+                saved is None
+                and tracked["schedule_type"]
+                in (SCHEDULE_TYPE_WEEKLY, SCHEDULE_TYPE_DATE_RANGE)
+                and not {"start_time", "end_time"}.issubset(data)
+            ):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="invalid_schedule_params"
+                )
+            params.update(vol.Schema(_SCHEDULE_FIELDS)(saved or {}))
+    params.update(data)
+    if not params.get("code"):
         raise HomeAssistantError(
             translation_domain=DOMAIN,
             translation_key="access_code_not_tracked",
             translation_placeholders={"slot": str(slot)},
         )
-
-    # Resolve name: override > stored > fallback
-    name: str = data.get("name") or (tracked.get("name", "") if tracked else "")
-    if not name:
-        name = f"Code {slot}"
-
-    # Resolve schedule_type: override > stored > fallback to all_day
-    schedule_type_str: str = data.get("schedule_type") or (
-        tracked.get("schedule_type", "all_day") if tracked else "all_day"
-    )
-
-    # Build schedule data dict for _build_schedule
-    schedule_data: dict[str, Any] = {**data, "schedule_type": schedule_type_str}
-    schedule = _build_schedule(schedule_data)
-
-    return code, name, schedule
+    params["name"] = params.get("name") or f"Code {slot}"
+    params.setdefault("schedule_type", "all_day")
+    return params
 
 
-# =============================================================================
-# Service Handlers
-# =============================================================================
-
-
-async def async_handle_create_access_code(
+async def async_handle_program_access_code(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
-    """Handle create_access_code service call."""
-    data = call.data
-    device_id = data["device_id"]
-    coordinator = _resolve_coordinator(hass, device_id)
+    """Submit one complete code and save it only after device confirmation."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    async with coordinator.access_code_lock:
+        if _resolve_coordinator(hass, call.data["device_id"]) is not coordinator:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="device_not_found"
+            )
+        if call.service == SERVICE_DELETE_ACCESS_CODE:
+            return await _async_delete_code(coordinator, call.data["slot"])
+        return await _async_program_code(coordinator, call)
 
-    code = data["code"]
-    name = data["name"]
+
+async def _async_program_code(
+    coordinator: KwiksetDeviceDataUpdateCoordinator, call: ServiceCall
+) -> ServiceResponse:
+    """Read any stored fields only after preceding writes have finished."""
+    data = dict(call.data)
+    if call.service in (SERVICE_ENABLE_ACCESS_CODE, SERVICE_DISABLE_ACCESS_CODE):
+        data = _resolve_stored_code_params(coordinator, data)
+
+    operation = {
+        SERVICE_CREATE_ACCESS_CODE: coordinator.create_access_code,
+        SERVICE_EDIT_ACCESS_CODE: coordinator.edit_access_code,
+        SERVICE_DISABLE_ACCESS_CODE: coordinator.disable_access_code,
+        SERVICE_ENABLE_ACCESS_CODE: coordinator.enable_access_code,
+    }[call.service]
     slot = data.get("slot", 0)
     schedule = _build_schedule(data)
-
     try:
         result = await coordinator.async_confirm_access_code_operation(
-            lambda: coordinator.create_access_code(
-                code=code,
-                name=name,
-                schedule=schedule,
-                slot=slot,
+            lambda: operation(
+                code=data["code"], name=data["name"], schedule=schedule, slot=slot
             )
         )
     except HomeAssistantError:
@@ -623,18 +608,13 @@ async def async_handle_create_access_code(
     except Exception as err:
         raise HomeAssistantError(
             translation_domain=DOMAIN,
-            translation_key="create_access_code_failed",
+            translation_key=f"{call.service}_failed",
         ) from err
 
-    LOGGER.info(
-        "Access-code create outcome for %s: %s",
-        coordinator.device_name,
-        result["status"],
-    )
     response = {
         "token": result["token"],
         "slot": slot,
-        "name": name,
+        "name": data["name"],
         "status": result["status"],
         "confirmation_command": result.get("command"),
     }
@@ -644,10 +624,17 @@ async def async_handle_create_access_code(
     if actual_slot > 0:
         await coordinator.async_track_access_code(
             slot=actual_slot,
-            name=name,
-            code=code,
+            name=data["name"],
+            code=data["code"],
             schedule_type=data["schedule_type"],
-            enabled=True,
+            schedule={
+                key: value.isoformat()
+                if isinstance(value, (dt.date, dt.time))
+                else value
+                for key, value in data.items()
+                if key in _SCHEDULE_FIELDS
+            },
+            enabled=call.service != SERVICE_DISABLE_ACCESS_CODE,
         )
     response["slot"] = actual_slot
     response[
@@ -656,168 +643,10 @@ async def async_handle_create_access_code(
     return response
 
 
-async def async_handle_edit_access_code(
-    hass: HomeAssistant, call: ServiceCall
+async def _async_delete_code(
+    coordinator: KwiksetDeviceDataUpdateCoordinator, slot: int
 ) -> ServiceResponse:
-    """Handle edit_access_code service call."""
-    data = call.data
-    device_id = data["device_id"]
-    coordinator = _resolve_coordinator(hass, device_id)
-
-    code = data["code"]
-    name = data["name"]
-    slot = data["slot"]
-    schedule = _build_schedule(data)
-
-    try:
-        result = await coordinator.async_confirm_access_code_operation(
-            lambda: coordinator.edit_access_code(
-                code=code,
-                name=name,
-                schedule=schedule,
-                slot=slot,
-            )
-        )
-    except HomeAssistantError:
-        raise
-    except Exception as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="edit_access_code_failed",
-        ) from err
-
-    LOGGER.info(
-        "Access-code edit outcome for %s: %s", coordinator.device_name, result["status"]
-    )
-    response = {
-        "token": result["token"],
-        "slot": slot,
-        "name": name,
-        "status": result["status"],
-        "confirmation_command": result.get("command"),
-    }
-    if result["status"] != "confirmed":
-        return response
-    actual_slot = slot if slot > 0 else (result["assigned_slot"] or 0)
-    if actual_slot > 0:
-        await coordinator.async_track_access_code(
-            slot=actual_slot,
-            name=name,
-            code=code,
-            schedule_type=data["schedule_type"],
-            enabled=True,
-        )
-    response["slot"] = actual_slot
-    response[
-        "discovery_status"
-    ] = await coordinator.async_refresh_access_code_inventory(actual_slot)
-    return response
-
-
-async def async_handle_disable_access_code(
-    hass: HomeAssistant, call: ServiceCall
-) -> ServiceResponse:
-    """Handle disable_access_code service call.
-
-    Only device_id and slot are required. If the code was created through HA,
-    the stored code/name/schedule are used automatically. Any field can be
-    overridden by providing it explicitly in the service call.
-    """
-    data = call.data
-    device_id = data["device_id"]
-    coordinator = _resolve_coordinator(hass, device_id)
-
-    slot = data["slot"]
-    code, name, schedule = _resolve_stored_code_params(coordinator, data)
-
-    try:
-        result = await coordinator.disable_access_code(
-            code=code,
-            name=name,
-            schedule=schedule,
-            slot=slot,
-        )
-    except HomeAssistantError:
-        raise
-    except Exception as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="disable_access_code_failed",
-        ) from err
-
-    LOGGER.info(
-        "Access code slot %d disabled on %s",
-        slot,
-        coordinator.device_name,
-    )
-
-    # Update tracking store
-    await coordinator.async_update_access_code_enabled(slot=slot, enabled=False)
-
-    return {
-        "token": result.token,
-        "slot": slot,
-        "name": name,
-    }
-
-
-async def async_handle_enable_access_code(
-    hass: HomeAssistant, call: ServiceCall
-) -> ServiceResponse:
-    """Handle enable_access_code service call.
-
-    Only device_id and slot are required. If the code was created through HA,
-    the stored code/name/schedule are used automatically. Any field can be
-    overridden by providing it explicitly in the service call.
-    """
-    data = call.data
-    device_id = data["device_id"]
-    coordinator = _resolve_coordinator(hass, device_id)
-
-    slot = data["slot"]
-    code, name, schedule = _resolve_stored_code_params(coordinator, data)
-
-    try:
-        result = await coordinator.enable_access_code(
-            code=code,
-            name=name,
-            schedule=schedule,
-            slot=slot,
-        )
-    except HomeAssistantError:
-        raise
-    except Exception as err:
-        raise HomeAssistantError(
-            translation_domain=DOMAIN,
-            translation_key="enable_access_code_failed",
-        ) from err
-
-    LOGGER.info(
-        "Access code slot %d enabled on %s",
-        slot,
-        coordinator.device_name,
-    )
-
-    # Update tracking store
-    await coordinator.async_update_access_code_enabled(slot=slot, enabled=True)
-
-    return {
-        "token": result.token,
-        "slot": slot,
-        "name": name,
-    }
-
-
-async def async_handle_delete_access_code(
-    hass: HomeAssistant, call: ServiceCall
-) -> ServiceResponse:
-    """Handle delete_access_code service call."""
-    data = call.data
-    device_id = data["device_id"]
-    coordinator = _resolve_coordinator(hass, device_id)
-
-    slot = data["slot"]
-
+    """Remove local metadata only after confirmed deletion."""
     # The local count can omit app-created codes; let the cloud validate deletion.
     try:
         result = await coordinator.async_confirm_access_code_operation(
@@ -1262,17 +1091,13 @@ async def async_handle_get_home_feature_support(
 async def _async_refresh_home_users(entry: KwiksetConfigEntry) -> None:
     """Refresh the cached home user list after a mutation."""
     try:
-        entry.runtime_data.home_users = (
+        entry.runtime_data.update_home_users(
             await entry.runtime_data.client.home_user.get_users(  # type: ignore[attr-defined, union-attr]
                 entry.data[CONF_HOME_ID]
             )
         )
     except Exception:
         LOGGER.debug("Failed to refresh home users after mutation", exc_info=True)
-
-    # Trigger coordinator updates so sensor entities refresh
-    for coordinator in entry.runtime_data.devices.values():
-        coordinator.async_set_updated_data(coordinator.data)
 
 
 async def async_handle_invite_user(
@@ -1608,31 +1433,31 @@ _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
     (
         SERVICE_CREATE_ACCESS_CODE,
         SERVICE_CREATE_ACCESS_CODE_SCHEMA,
-        async_handle_create_access_code,
+        async_handle_program_access_code,
         SupportsResponse.OPTIONAL,
     ),
     (
         SERVICE_EDIT_ACCESS_CODE,
         SERVICE_EDIT_ACCESS_CODE_SCHEMA,
-        async_handle_edit_access_code,
+        async_handle_program_access_code,
         SupportsResponse.OPTIONAL,
     ),
     (
         SERVICE_DISABLE_ACCESS_CODE,
         SERVICE_DISABLE_ACCESS_CODE_SCHEMA,
-        async_handle_disable_access_code,
+        async_handle_program_access_code,
         SupportsResponse.OPTIONAL,
     ),
     (
         SERVICE_ENABLE_ACCESS_CODE,
         SERVICE_ENABLE_ACCESS_CODE_SCHEMA,
-        async_handle_enable_access_code,
+        async_handle_program_access_code,
         SupportsResponse.OPTIONAL,
     ),
     (
         SERVICE_DELETE_ACCESS_CODE,
         SERVICE_DELETE_ACCESS_CODE_SCHEMA,
-        async_handle_delete_access_code,
+        async_handle_program_access_code,
         SupportsResponse.OPTIONAL,
     ),
     (

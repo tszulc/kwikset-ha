@@ -1,6 +1,7 @@
 """Token-correlated mutation confirmation and observed inventory are separate."""
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
@@ -96,7 +97,7 @@ async def test_cancellation_cleans_up(hass: HomeAssistant, mock_api: MagicMock) 
     assert not co._access_code_reply_listeners
 
 
-@pytest.mark.parametrize("operation", ["create", "edit", "delete"])
+@pytest.mark.parametrize("operation", ["create", "edit", "delete", "enable", "disable"])
 @pytest.mark.parametrize("success", [True, False])
 async def test_service_changes_metadata_only_on_device_confirmation(
     hass: HomeAssistant, mock_api: MagicMock, operation: str, *, success: bool
@@ -107,7 +108,13 @@ async def test_service_changes_metadata_only_on_device_confirmation(
     await co.async_track_access_code(
         slot=7, name="Old", code="0000", schedule_type="all_day"
     )
-    commands = {"create": "11", "edit": "15", "delete": "19"}
+    commands = {
+        "create": "11",
+        "edit": "15",
+        "delete": "19",
+        "enable": "15",
+        "disable": "15",
+    }
 
     async def mutate(*args, **kwargs):
         co.handle_realtime_event(_event(command=commands[operation], success=success))
@@ -132,6 +139,8 @@ async def test_service_changes_metadata_only_on_device_confirmation(
         return {"data": [{"token": "scan-token"}]}
 
     mock_api._request = AsyncMock(side_effect=read)
+    mock_api.device.enable_access_code = AsyncMock(side_effect=mutate)
+    mock_api.device.disable_access_code = AsyncMock(side_effect=mutate)
     mock_api.device.create_access_code = AsyncMock(side_effect=mutate)
     mock_api.device.edit_access_code = AsyncMock(side_effect=mutate)
     data = {"device_id": device_id, "slot": 7}
@@ -149,6 +158,7 @@ async def test_service_changes_metadata_only_on_device_confirmation(
         assert co.discovered_access_code_count == 0
     else:
         assert co.get_tracked_code(7)["name"] == "New"
+        assert co.get_tracked_code(7)["enabled"] is (operation != "disable")
         assert co.discovered_access_code_count == 1
         assert response["discovery_status"] == "completed"
     mock_api.device.get_access_code_status.assert_not_awaited()
@@ -266,3 +276,135 @@ async def test_missing_token_does_not_update_metadata(
     assert result["status"] == "missing_token"
     assert co.get_tracked_code(7)["name"] == "Old"
     co.async_refresh_access_code_inventory.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"schedule_type": "weekly", "days_of_week": ["monday", "friday"]},
+        {
+            "schedule_type": "date_range",
+            "start_date": "2027-03-02",
+            "end_date": "2027-04-04",
+        },
+    ],
+)
+async def test_toggle_restores_schedule(hass, mock_api, fields):
+    device_id, co = await _setup_entry_with_device(hass, mock_api)
+    target = {"device_id": device_id, "slot": 7}
+    await hass.services.async_call(
+        DOMAIN,
+        "create_access_code",
+        {
+            **target,
+            **fields,
+            "name": "Guest",
+            "code": "1234",
+            "start_time": "09:30:00",
+            "end_time": "12:45:00",
+        },
+        blocking=True,
+    )
+    original = mock_api.device.create_access_code.call_args.args[3]
+    for action in ("disable_access_code", "enable_access_code"):
+        await hass.services.async_call(DOMAIN, action, target, blocking=True)
+        assert getattr(mock_api.device, action).call_args.args[3] == original
+    assert co.get_tracked_code(7)["enabled"] is True
+
+    # Change only the end time, then reuse the confirmed override by slot.
+    await hass.services.async_call(
+        DOMAIN, "disable_access_code", {**target, "end_time": "11:15:00"}, blocking=True
+    )
+    expected = replace(original, end_hour=11, end_minute=15)
+    assert mock_api.device.disable_access_code.call_args.args[3] == expected
+    await hass.services.async_call(DOMAIN, "enable_access_code", target, blocking=True)
+    assert mock_api.device.enable_access_code.call_args.args[3] == expected
+
+
+async def test_delayed_disable_cannot_overwrite_later_edit(hass, mock_api):
+    device_id, co = await _setup_entry_with_device(
+        hass, mock_api, confirm_mutations=False
+    )
+    await co.async_track_access_code(
+        slot=7, code="1111", name="Old", schedule_type="all_day"
+    )
+    co.async_refresh_access_code_inventory = AsyncMock(return_value="completed")
+    submitted = asyncio.Event()
+    disable_id, edit_id = "disable", "edit"
+
+    async def disable(*args, **kwargs):
+        submitted.set()
+        return SimpleNamespace(token=disable_id)
+
+    async def edit(*args, **kwargs):
+        co.handle_realtime_event(_event(request_id=edit_id))
+        return SimpleNamespace(token=edit_id)
+
+    mock_api.device.disable_access_code.side_effect = disable
+    mock_api.device.edit_access_code.side_effect = edit
+    target = {"device_id": device_id, "slot": 7}
+    first = asyncio.create_task(
+        hass.services.async_call(DOMAIN, "disable_access_code", target, blocking=True)
+    )
+    await submitted.wait()
+    second = asyncio.create_task(
+        hass.services.async_call(
+            DOMAIN,
+            "edit_access_code",
+            {
+                **target,
+                "name": "New",
+                "code": "2222",
+                "schedule_type": "weekly",
+                "days_of_week": ["friday"],
+            },
+            blocking=True,
+        )
+    )
+    await asyncio.sleep(0)
+    co.handle_realtime_event(_event(request_id=disable_id))
+    await asyncio.gather(first, second)
+    tracked = co.get_tracked_code(7)
+    assert tracked["code"] == "2222"
+    assert tracked["schedule"]["days_of_week"] == ["friday"]
+    assert tracked["enabled"] is True
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"schedule_type": "weekly", "days_of_week": ["monday"]},
+        {
+            "schedule_type": "date_range",
+            "start_date": "2027-03-02",
+            "end_date": "2027-04-04",
+        },
+    ],
+)
+async def test_legacy_toggle_requires_explicit_hours(hass, mock_api, fields):
+    from homeassistant.exceptions import HomeAssistantError
+
+    device_id, co = await _setup_entry_with_device(hass, mock_api)
+    await co.async_track_access_code(
+        slot=7, name="Old", code="1111", schedule_type=fields["schedule_type"]
+    )
+    co._access_code_store_data[MOCK_DEVICE_ID]["7"].pop("schedule", None)
+    target = {"device_id": device_id, "slot": 7}
+    for partial in ({}, {"start_time": "09:00:00"}, {"end_time": "10:00:00"}):
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN,
+                "disable_access_code",
+                {**target, **fields, **partial},
+                blocking=True,
+            )
+    mock_api.device.disable_access_code.assert_not_awaited()
+    await hass.services.async_call(
+        DOMAIN,
+        "disable_access_code",
+        {**target, **fields, "start_time": "09:00:00", "end_time": "10:00:00"},
+        blocking=True,
+    )
+    await hass.services.async_call(DOMAIN, "enable_access_code", target, blocking=True)
+    schedule = mock_api.device.enable_access_code.call_args.args[3]
+    assert (schedule.start_hour, schedule.end_hour) == (9, 10)
