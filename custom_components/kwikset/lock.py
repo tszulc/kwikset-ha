@@ -163,7 +163,10 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         status = self.coordinator.status
         normalized = _normalize_status(status)
 
-        if self._attr_is_locking and normalized == _STATUS_LOCKED:
+        if normalized == _STATUS_JAMMED:
+            self._reset_optimistic_state(write_state=False)
+            self._update_lock_state()
+        elif self._attr_is_locking and normalized == _STATUS_LOCKED:
             # Lock confirmed — clear optimistic, update state, start hold
             self._reset_optimistic_state(write_state=False)
             self._update_lock_state()
@@ -178,17 +181,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
             # is_locking/is_unlocking takes precedence in HA LockEntity state machine.
             pass
         elif self._is_confirmation_hold_active:
-            # Recently confirmed — suppress stale reverts, but allow jammed through
-            if _is_jammed(status):
-                self._cancel_confirmation_hold()
-                self._update_lock_state()
-            else:
-                LOGGER.debug(
-                    "Skipping state update during confirmation hold for %s "
-                    "(API reports %r, holding confirmed state)",
-                    self.entity_id,
-                    status,
-                )
+            pass
         else:
             # Normal — no optimistic state, no hold
             self._update_lock_state()
@@ -283,6 +276,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         self._attr_is_locking = False
         self._attr_is_unlocking = False
         if write_state:
+            self._update_lock_state()
             self.async_write_ha_state()
 
     async def async_will_remove_from_hass(self) -> None:

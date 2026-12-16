@@ -1807,6 +1807,25 @@ class TestKwiksetLockConfirmationHold:
         # State should still be Unlocked (hold prevents revert)
         assert lock._attr_is_locked is False
 
+    @pytest.mark.parametrize("pending", ["_attr_is_locking", "_attr_is_unlocking"])
+    def test_jam_interrupts_command(self, lock_module, mock_coordinator, pending):
+        lock = lock_module.KwiksetLock(mock_coordinator)
+        lock.async_write_ha_state = MagicMock()
+        setattr(lock, pending, True)
+        mock_coordinator.status = "Jammed"
+        lock._handle_coordinator_update()
+        assert lock.is_jammed
+        assert lock.is_locked is None
+        assert not getattr(lock, pending)
+
+    def test_timeout_reads_current_state(self, lock_module, mock_coordinator):
+        lock = lock_module.KwiksetLock(mock_coordinator)
+        lock.async_write_ha_state = MagicMock()
+        lock._attr_is_unlocking = True
+        mock_coordinator.status = "Unknown"
+        lock._reset_optimistic_state()
+        assert lock.is_locked is None
+
     def test_confirmation_hold_allows_jammed_through(
         self, lock_module, mock_coordinator: MagicMock
     ) -> None:
