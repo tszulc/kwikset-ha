@@ -418,11 +418,12 @@ async def _async_get_access_code_store(
 ) -> tuple[Store, dict[str, dict[str, Any]]]:
     """Load or retrieve the shared access code store."""
     domain_data = hass.data.setdefault(DOMAIN, {})
-    if "access_code_store" not in domain_data:
-        ac_store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-        ac_data = await ac_store.async_load() or {}
-        domain_data["access_code_store"] = ac_store
-        domain_data["access_code_data"] = ac_data
+    async with domain_data.setdefault("access_code_lock", asyncio.Lock()):
+        if "access_code_store" not in domain_data:
+            ac_store: Store = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+            ac_data = await ac_store.async_load() or {}
+            domain_data["access_code_store"] = ac_store
+            domain_data["access_code_data"] = ac_data
 
     return domain_data["access_code_store"], domain_data["access_code_data"]
 
