@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
@@ -67,7 +68,13 @@ def async_when_firmware_known(
     def check() -> None:
         if coordinator.firmware_update_available is not None:
             remove()
-            add()
+            entry = coordinator.config_entry
+            if (
+                entry.state
+                in (ConfigEntryState.LOADED, ConfigEntryState.SETUP_IN_PROGRESS)
+                and entry.runtime_data.devices.get(coordinator.device_id) is coordinator
+            ):
+                add()
 
     remove = coordinator.async_add_listener(check)
 

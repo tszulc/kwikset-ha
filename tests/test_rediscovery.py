@@ -1,5 +1,6 @@
 """Device lifecycles during a running config entry."""
 
+import asyncio
 from datetime import timedelta
 
 from homeassistant.helpers import entity_registry as er
@@ -72,3 +73,33 @@ async def test_late_firmware_capability(hass, mock_api, mock_config_entry_not_se
         await hass.async_block_till_done()
     assert len(hass.states.async_entity_ids("update")) == 1
     assert len(hass.states.async_entity_ids("binary_sensor")) == 1
+
+
+async def test_pending_refresh_cannot_restore_removed_firmware_entities(
+    hass, mock_api, mock_config_entry_not_setup
+):
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    mock_api.device.get_device_info.return_value = dict(MOCK_DEVICE_INFO)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    co = entry.runtime_data.devices[MOCK_DEVICE_ID_2]
+    started = asyncio.Event()
+    finish = asyncio.Event()
+
+    async def slow(_device_id):
+        started.set()
+        await finish.wait()
+        return {**MOCK_DEVICE_INFO, "firmwareupdateavailable": False}
+
+    mock_api.device.get_device_info.side_effect = slow
+    task = asyncio.create_task(co.async_refresh())
+    await started.wait()
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    finish.set()
+    await task
+    await hass.async_block_till_done()
+    assert not hass.states.async_entity_ids("update")
+    assert not hass.states.async_entity_ids("binary_sensor")
