@@ -1081,17 +1081,13 @@ async def async_handle_get_home_feature_support(
 async def _async_refresh_home_users(entry: KwiksetConfigEntry) -> None:
     """Refresh the cached home user list after a mutation."""
     try:
-        entry.runtime_data.home_users = (
+        entry.runtime_data.update_home_users(
             await entry.runtime_data.client.home_user.get_users(  # type: ignore[attr-defined, union-attr]
                 entry.data[CONF_HOME_ID]
             )
         )
     except Exception:
         LOGGER.debug("Failed to refresh home users after mutation", exc_info=True)
-
-    # Trigger coordinator updates so sensor entities refresh
-    for coordinator in entry.runtime_data.devices.values():
-        coordinator.async_set_updated_data(coordinator.data)
 
 
 async def async_handle_invite_user(

@@ -467,8 +467,6 @@ def mock_coordinator() -> MagicMock:
     coordinator.access_codes = {}
 
     # Home user properties
-    coordinator.home_user_count = 2
-    coordinator.home_users = MOCK_HOME_USERS
 
     # Data dict for coordinator entity pattern
     coordinator.data = {

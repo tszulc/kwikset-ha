@@ -12,6 +12,7 @@ from .conftest import MOCK_DEVICE_ID
 from .conftest import MOCK_DEVICE_ID_2
 from .conftest import MOCK_DEVICE_INFO
 from .conftest import MOCK_DEVICES
+from .conftest import MOCK_HOME_ID
 
 
 async def test_rediscovered_lock_rebinds_all_entities(
@@ -103,3 +104,24 @@ async def test_pending_refresh_cannot_restore_removed_firmware_entities(
     await hass.async_block_till_done()
     assert not hass.states.async_entity_ids("update")
     assert not hass.states.async_entity_ids("binary_sensor")
+
+
+async def test_home_count_survives_first_lock_removal(
+    hass, mock_api, mock_config_entry_not_setup
+):
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id(
+        "sensor", "kwikset", f"{MOCK_HOME_ID}_home_user_count"
+    )
+    assert entity_id
+    for users, devices in enumerate((MOCK_DEVICES[1:], [], MOCK_DEVICES)):
+        mock_api.device.get_devices.return_value = list(devices)
+        mock_api.home_user.get_users.return_value = [{}] * users
+        await _async_update_devices(hass, entry)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == str(users)
+        assert registry.async_get(entity_id).device_id is None

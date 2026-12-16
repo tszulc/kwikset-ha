@@ -89,6 +89,14 @@ class KwiksetRuntimeData:
     cancel_device_discovery: Callable[[], None] | None = None
     websocket_subscribed: bool = False
     home_users: list[dict[str, Any]] = field(default_factory=list)
+    on_users_changed: Callable[[], None] | None = None
+
+    @callback
+    def update_home_users(self, users: list[dict[str, Any]]) -> None:
+        """Notify the home sensor independently of lock availability."""
+        self.home_users = users
+        if self.on_users_changed:
+            self.on_users_changed()
 
 
 # Type alias for typed ConfigEntry access (PEP 695)
@@ -715,9 +723,10 @@ async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) 
         # Refresh home user list alongside device discovery
         try:
             if runtime_data.client.home_user is not None:  # type: ignore[attr-defined]
-                runtime_data.home_users = await runtime_data.client.home_user.get_users(  # type: ignore[attr-defined]
+                users = await runtime_data.client.home_user.get_users(  # type: ignore[attr-defined]
                     entry.data[CONF_HOME_ID]
                 )
+                runtime_data.update_home_users(users)
         except Exception:
             LOGGER.debug("Failed to refresh home users", exc_info=True)
 

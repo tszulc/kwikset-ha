@@ -63,7 +63,6 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import CONF_HOME_ID
-from .const import LOGGER
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .entity import KwiksetEntity
 from .entity import async_watch_devices
@@ -261,17 +260,6 @@ ACCESS_CODE_SENSOR_DESCRIPTIONS: tuple[
     ),
 )
 
-HOME_SENSOR_DESCRIPTIONS: tuple[KwiksetSensorEntityDescription, ...] = (
-    KwiksetSensorEntityDescription(
-        key="home_user_count",
-        translation_key="home_user_count",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        state_class=SensorStateClass.MEASUREMENT,
-        native_unit_of_measurement="users",
-        value_fn=lambda coordinator: coordinator.home_user_count,
-    ),
-)
-
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -295,7 +283,6 @@ async def async_setup_entry(
         async_add_entities: Callback to add entities to HA
 
     """
-    devices = entry.runtime_data.devices
 
     @callback
     def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
@@ -315,16 +302,7 @@ async def async_setup_entry(
 
     async_watch_devices(hass, entry, add)
 
-    # Add home-level sensors (once per home, not per device)
-    home_id = entry.data.get(CONF_HOME_ID, "")
-    if devices and home_id:
-        first_coordinator = next(iter(devices.values()))
-        home_entities: list[SensorEntity] = [
-            KwiksetHomeSensor(first_coordinator, desc, home_id)
-            for desc in HOME_SENSOR_DESCRIPTIONS
-        ]
-        async_add_entities(home_entities)
-        LOGGER.debug("Added home-level sensor entities for home: %s", home_id)
+    async_add_entities([KwiksetHomeSensor(entry)])
 
 
 class KwiksetSensor(KwiksetEntity, SensorEntity):
@@ -524,40 +502,31 @@ class KwiksetAccessCodeSensor(KwiksetEntity, SensorEntity):
         super()._handle_coordinator_update()
 
 
-class KwiksetHomeSensor(KwiksetEntity, SensorEntity):
-    """Home-level sensor entity (one per home, not per device).
+class KwiksetHomeSensor(SensorEntity):
+    """Count users of a home even when no locks are registered."""
 
-    Creates sensors scoped to the Kwikset home rather than individual devices.
-    The unique_id uses home_id instead of device_id to prevent duplicates
-    when multiple devices exist in the same home.
-    """
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+    entity_description = SensorEntityDescription(
+        key="home_user_count",
+        translation_key="home_user_count",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        state_class=SensorStateClass.MEASUREMENT,
+        native_unit_of_measurement="users",
+    )
 
-    __slots__ = ()
+    def __init__(self, entry: KwiksetConfigEntry) -> None:
+        self._runtime = entry.runtime_data
+        self._attr_unique_id = f"{entry.data[CONF_HOME_ID]}_home_user_count"
 
-    entity_description: KwiksetSensorEntityDescription
+    @property
+    def native_value(self) -> int:
+        return len(self._runtime.home_users)
 
-    def __init__(
-        self,
-        coordinator: KwiksetDeviceDataUpdateCoordinator,
-        description: KwiksetSensorEntityDescription,
-        home_id: str,
-    ) -> None:
-        """Initialize the home-level sensor entity.
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self._runtime.on_users_changed = self.async_write_ha_state
 
-        Args:
-            coordinator: Any device coordinator from this home (for updates).
-            description: Entity description defining sensor behavior.
-            home_id: Kwikset home ID for unique_id scoping.
-
-        """
-        self.entity_description = description
-        super().__init__(description.key, coordinator)
-        # Override unique_id to be home-scoped (not device-scoped)
-        self._attr_unique_id = f"{home_id}_{description.key}"
-        self._attr_native_value = self.entity_description.value_fn(self.coordinator)
-
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        self._attr_native_value = self.entity_description.value_fn(self.coordinator)
-        super()._handle_coordinator_update()
+    async def async_will_remove_from_hass(self) -> None:
+        self._runtime.on_users_changed = None
+        await super().async_will_remove_from_hass()
