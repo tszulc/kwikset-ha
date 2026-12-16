@@ -11,15 +11,46 @@ Quality Scale:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from homeassistant.core import Event
+from homeassistant.core import HomeAssistant
+from homeassistant.core import callback
 from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 
 if TYPE_CHECKING:
+    from . import KwiksetConfigEntry
     from .device import KwiksetDeviceDataUpdateCoordinator
+
+
+@callback
+def async_watch_devices(
+    hass: HomeAssistant,
+    entry: KwiksetConfigEntry,
+    add: Callable[[KwiksetDeviceDataUpdateCoordinator], None],
+) -> None:
+    """Add entities once per coordinator, including replacements with the same ID."""
+    devices = entry.runtime_data.devices
+    known: dict[str, KwiksetDeviceDataUpdateCoordinator] = {}
+
+    @callback
+    def sync(event: Event | None = None) -> None:
+        if event and event.data.get("entry_id") != entry.entry_id:
+            return
+        for device_id in known.keys() - devices.keys():
+            del known[device_id]
+        for device_id, coordinator in devices.items():
+            if known.get(device_id) is not coordinator:
+                add(coordinator)
+                known[device_id] = coordinator
+
+    sync()
+    for change in ("new_device", "removed_device"):
+        entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_{change}", sync))
 
 
 class KwiksetEntity(CoordinatorEntity["KwiksetDeviceDataUpdateCoordinator"]):

@@ -56,7 +56,6 @@ from homeassistant.components.sensor import SensorEntity
 from homeassistant.components.sensor import SensorEntityDescription
 from homeassistant.components.sensor import SensorStateClass
 from homeassistant.const import PERCENTAGE
-from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity import EntityCategory
@@ -64,10 +63,10 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
 from .const import CONF_HOME_ID
-from .const import DOMAIN
 from .const import LOGGER
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .entity import KwiksetEntity
+from .entity import async_watch_devices
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -297,36 +296,24 @@ async def async_setup_entry(
 
     """
     devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices(_event: Event | None = None) -> None:
-        """Add sensor entities for newly discovered devices.
+    def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
+        async_add_entities(
+            [
+                *(KwiksetSensor(coordinator, desc) for desc in SENSOR_DESCRIPTIONS),
+                *(
+                    KwiksetHistorySensor(coordinator, desc)
+                    for desc in HISTORY_SENSOR_DESCRIPTIONS
+                ),
+                *(
+                    KwiksetAccessCodeSensor(coordinator, desc)
+                    for desc in ACCESS_CODE_SENSOR_DESCRIPTIONS
+                ),
+            ]
+        )
 
-        Gold tier: dynamic_devices
-        Creates all sensor types for each new device using the
-        SENSOR_DESCRIPTIONS tuple.
-        """
-        new_ids = set(devices.keys()) - known_ids
-        if not new_ids:
-            return
-
-        # Create sensor entities for each new device
-        entities: list[SensorEntity] = []
-        for device_id in new_ids:
-            coordinator = devices[device_id]
-            for desc in SENSOR_DESCRIPTIONS:
-                entities.append(KwiksetSensor(coordinator, desc))
-            for hist_desc in HISTORY_SENSOR_DESCRIPTIONS:
-                entities.append(KwiksetHistorySensor(coordinator, hist_desc))
-            for ac_desc in ACCESS_CODE_SENSOR_DESCRIPTIONS:
-                entities.append(KwiksetAccessCodeSensor(coordinator, ac_desc))
-        async_add_entities(entities)
-        known_ids.update(new_ids)
-        LOGGER.debug("Added sensor entities for devices: %s", new_ids)
-
-    # Add existing devices
-    _async_add_new_devices()
+    async_watch_devices(hass, entry, add)
 
     # Add home-level sensors (once per home, not per device)
     home_id = entry.data.get(CONF_HOME_ID, "")
@@ -338,12 +325,6 @@ async def async_setup_entry(
         ]
         async_add_entities(home_entities)
         LOGGER.debug("Added home-level sensor entities for home: %s", home_id)
-
-    # Listen for new device discovery events
-    # Gold tier: dynamic_devices - runtime discovery support
-    entry.async_on_unload(
-        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
-    )
 
 
 class KwiksetSensor(KwiksetEntity, SensorEntity):

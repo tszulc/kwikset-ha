@@ -1,0 +1,55 @@
+"""Device lifecycles during a running config entry."""
+
+from datetime import timedelta
+
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.kwikset import _async_update_devices
+from custom_components.kwikset.const import WEBSOCKET_FALLBACK_POLL_INTERVAL
+
+from .conftest import MOCK_DEVICE_ID_2
+from .conftest import MOCK_DEVICE_INFO
+from .conftest import MOCK_DEVICES
+
+
+async def test_rediscovered_lock_rebinds_all_entities(
+    hass, mock_api, mock_config_entry_not_setup
+):
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    mock_api.device.get_device_info.return_value = {
+        **MOCK_DEVICE_INFO,
+        "firmwareupdateavailable": False,
+    }
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+
+    def active_entities():
+        return {
+            item.entity_id
+            for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+            if item.unique_id.startswith(MOCK_DEVICE_ID_2 + "_")
+            and hass.states.get(item.entity_id)
+        }
+
+    before = active_entities()
+    assert {name.split(".")[0] for name in before} == {
+        "lock",
+        "sensor",
+        "switch",
+        "binary_sensor",
+        "update",
+        "event",
+    }
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert not active_entities()
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    await _async_update_devices(hass, entry)
+    await hass.async_block_till_done()
+    assert active_entities() == before
+    assert entry.runtime_data.devices[MOCK_DEVICE_ID_2].update_interval == timedelta(
+        seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL
+    )

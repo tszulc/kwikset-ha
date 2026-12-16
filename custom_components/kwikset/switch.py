@@ -17,16 +17,15 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.components.switch import SwitchEntityDescription
 from homeassistant.const import EntityCategory
-from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
-from .const import LOGGER
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .entity import KwiksetEntity
+from .entity import async_watch_devices
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -93,29 +92,14 @@ async def async_setup_entry(
     Gold tier: dynamic_devices - supports runtime discovery via bus events.
     Creates LED, audio, and secure screen switches for each device.
     """
-    devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices(_event: Event | None = None) -> None:
-        """Add switch entities for newly discovered devices."""
-        new_ids = set(devices.keys()) - known_ids
-        if not new_ids:
-            return
-
+    def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
         async_add_entities(
-            KwiksetSwitch(devices[device_id], description)
-            for device_id in new_ids
-            for description in SWITCH_DESCRIPTIONS
+            KwiksetSwitch(coordinator, desc) for desc in SWITCH_DESCRIPTIONS
         )
-        known_ids.update(new_ids)
-        LOGGER.debug("Added switch entities for devices: %s", new_ids)
 
-    _async_add_new_devices()
-
-    entry.async_on_unload(
-        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
-    )
+    async_watch_devices(hass, entry, add)
 
 
 class KwiksetSwitch(KwiksetEntity, SwitchEntity):

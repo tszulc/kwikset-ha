@@ -7,14 +7,13 @@ from typing import TYPE_CHECKING
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .entity import KwiksetEntity
+from .entity import async_watch_devices
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -29,28 +28,15 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Add door sensors for supported locks, including newly discovered devices."""
-    devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices(_event: Event | None = None) -> None:
-        new_ids = set(devices) - known_ids
-        async_add_entities(
-            KwiksetDoorSensor(devices[device_id])
-            for device_id in new_ids
-            if devices[device_id].supports_door_sensor
-        )
-        async_add_entities(
-            KwiksetFirmwareUpdateSensor(devices[device_id])
-            for device_id in new_ids
-            if devices[device_id].firmware_update_available is not None
-        )
-        known_ids.update(new_ids)
+    def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
+        if coordinator.supports_door_sensor:
+            async_add_entities([KwiksetDoorSensor(coordinator)])
+        if coordinator.firmware_update_available is not None:
+            async_add_entities([KwiksetFirmwareUpdateSensor(coordinator)])
 
-    _async_add_new_devices()
-    entry.async_on_unload(
-        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
-    )
+    async_watch_devices(hass, entry, add)
 
 
 class KwiksetFirmwareUpdateSensor(KwiksetEntity, BinarySensorEntity):

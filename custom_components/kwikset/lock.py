@@ -33,7 +33,6 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from homeassistant.components.lock import LockEntity
-from homeassistant.core import Event
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -45,6 +44,7 @@ from .const import LOGGER
 from .const import OPTIMISTIC_TIMEOUT_SECONDS
 from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .entity import KwiksetEntity
+from .entity import async_watch_devices
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -90,23 +90,12 @@ async def async_setup_entry(
     Gold tier: dynamic_devices - supports runtime device discovery.
     Uses callback pattern for thread-safe entity addition.
     """
-    devices = entry.runtime_data.devices
-    known_ids: set[str] = set()
 
     @callback
-    def _async_add_new_devices(_event: Event | None = None) -> None:
-        """Add lock entities for newly discovered devices."""
-        if new_ids := set(devices.keys()) - known_ids:
-            async_add_entities(KwiksetLock(devices[d]) for d in new_ids)
-            known_ids.update(new_ids)
-            LOGGER.debug("Added lock entities for devices: %s", new_ids)
+    def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
+        async_add_entities([KwiksetLock(coordinator)])
 
-    _async_add_new_devices()
-
-    # Gold tier: dynamic_devices - listen for runtime discoveries
-    entry.async_on_unload(
-        hass.bus.async_listen(f"{DOMAIN}_new_device", _async_add_new_devices)
-    )
+    async_watch_devices(hass, entry, add)
 
 
 class KwiksetLock(KwiksetEntity, LockEntity):

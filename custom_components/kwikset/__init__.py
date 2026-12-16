@@ -610,6 +610,7 @@ async def _async_add_new_devices(
     ac_store = domain_data.get("access_code_store")
     ac_data = domain_data.get("access_code_data")
 
+    added = []
     for device in api_devices:
         device_id = device["deviceid"]
         if device_id in new_device_ids:
@@ -626,13 +627,19 @@ async def _async_add_new_devices(
             await coordinator.async_refresh()
             if not coordinator.last_update_success:
                 continue
+            added.append(device_id)
             runtime_data.devices[device_id] = coordinator
             runtime_data.known_devices.add(device_id)
+
+    if not added:
+        return
+    if runtime_data.websocket_subscribed:
+        _apply_websocket_poll_interval(entry)
 
     # Notify platforms to add entities for new devices
     hass.bus.async_fire(
         f"{DOMAIN}_new_device",
-        {"entry_id": entry.entry_id, "device_ids": list(new_device_ids)},
+        {"entry_id": entry.entry_id, "device_ids": added},
     )
 
 
@@ -663,8 +670,14 @@ async def _async_remove_stale_devices(
             LOGGER.debug("Removed device %s from registry", device_id)
 
         # Cleanup runtime data
-        runtime_data.devices.pop(device_id, None)
+        if coordinator := runtime_data.devices.pop(device_id, None):
+            await coordinator.async_shutdown()
         runtime_data.known_devices.discard(device_id)
+
+    hass.bus.async_fire(
+        f"{DOMAIN}_removed_device",
+        {"entry_id": entry.entry_id, "device_ids": list(removed_device_ids)},
+    )
 
 
 async def _async_update_devices(hass: HomeAssistant, entry: KwiksetConfigEntry) -> None:
