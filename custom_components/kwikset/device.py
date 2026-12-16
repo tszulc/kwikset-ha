@@ -27,6 +27,7 @@ from re import fullmatch
 from typing import TYPE_CHECKING
 from typing import Any
 from typing import NoReturn
+from typing import NotRequired
 from typing import TypedDict
 from typing import TypeVar
 
@@ -104,6 +105,7 @@ class AccessCodeEntry(TypedDict):
     name: str
     code: str
     schedule_type: str
+    schedule: NotRequired[dict[str, Any]]
     enabled: bool
     source: str
     created_at: str | None
@@ -1066,6 +1068,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 schedule_type=entry.get("schedule_type", "all_day"),
                 enabled=entry.get("enabled", True),
                 source=entry["source"],
+                schedule=entry.get("schedule", {}),
                 created_at=entry.get("created_at"),
                 last_updated=entry.get("last_updated"),
             )
@@ -1078,6 +1081,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         code: str,
         schedule_type: str,
         enabled: bool = True,
+        *,
+        schedule: dict[str, Any] | None = None,
     ) -> None:
         """Track an HA-managed access code in persistent store."""
         now = datetime.now(tz=UTC).isoformat()
@@ -1091,6 +1096,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             "name": name,
             "code": code,
             "schedule_type": schedule_type,
+            "schedule": schedule or {},
             "enabled": enabled,
             "source": "ha",
             "created_at": created_at,
@@ -1098,21 +1104,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         }
 
         await self._async_save_store()
-
-    async def async_update_access_code_enabled(self, slot: int, enabled: bool) -> None:
-        """Update enabled status for an existing tracked code."""
-        device_store = self._access_code_store_data.get(self.device_id, {})
-        entry = device_store.get(str(slot))
-        if entry:
-            entry["enabled"] = enabled
-            entry["last_updated"] = datetime.now(tz=UTC).isoformat()
-            await self._async_save_store()
-        else:
-            LOGGER.debug(
-                "Cannot update enabled status for untracked slot %d on %s",
-                slot,
-                self.device_id,
-            )
 
     async def async_remove_access_code(self, slot: int) -> None:
         """Remove a tracked access code from persistent store."""
@@ -1792,7 +1783,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> AccessCodeResult:
         """Disable an access code on the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
+        result = await self._async_access_code_mutation(
             self.api_client.device.disable_access_code,  # type: ignore[attr-defined]
             self.device_id,
             code,
@@ -1800,7 +1791,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             schedule,
             slot,
         )
-        LOGGER.debug("Access code disabled for %s slot %d", self.device_id, slot)
+        LOGGER.debug(
+            "Access code disable submitted for %s slot %d", self.device_id, slot
+        )
         return result
 
     async def enable_access_code(
@@ -1812,7 +1805,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     ) -> AccessCodeResult:
         """Enable an access code on the device."""
         assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
+        result = await self._async_access_code_mutation(
             self.api_client.device.enable_access_code,  # type: ignore[attr-defined]
             self.device_id,
             code,
@@ -1820,7 +1813,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             schedule,
             slot,
         )
-        LOGGER.debug("Access code enabled for %s slot %d", self.device_id, slot)
+        LOGGER.debug(
+            "Access code enable submitted for %s slot %d", self.device_id, slot
+        )
         return result
 
     async def delete_access_code(self, slot: int) -> dict[str, Any]:

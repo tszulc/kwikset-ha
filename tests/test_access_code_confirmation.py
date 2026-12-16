@@ -96,7 +96,7 @@ async def test_cancellation_cleans_up(hass: HomeAssistant, mock_api: MagicMock) 
     assert not co._access_code_reply_listeners
 
 
-@pytest.mark.parametrize("operation", ["create", "edit", "delete"])
+@pytest.mark.parametrize("operation", ["create", "edit", "delete", "enable", "disable"])
 @pytest.mark.parametrize("success", [True, False])
 async def test_service_changes_metadata_only_on_device_confirmation(
     hass: HomeAssistant, mock_api: MagicMock, operation: str, *, success: bool
@@ -107,7 +107,13 @@ async def test_service_changes_metadata_only_on_device_confirmation(
     await co.async_track_access_code(
         slot=7, name="Old", code="0000", schedule_type="all_day"
     )
-    commands = {"create": "11", "edit": "15", "delete": "19"}
+    commands = {
+        "create": "11",
+        "edit": "15",
+        "delete": "19",
+        "enable": "15",
+        "disable": "15",
+    }
 
     async def mutate(*args, **kwargs):
         co.handle_realtime_event(_event(command=commands[operation], success=success))
@@ -132,6 +138,8 @@ async def test_service_changes_metadata_only_on_device_confirmation(
         return {"data": [{"token": "scan-token"}]}
 
     mock_api._request = AsyncMock(side_effect=read)
+    mock_api.device.enable_access_code = AsyncMock(side_effect=mutate)
+    mock_api.device.disable_access_code = AsyncMock(side_effect=mutate)
     mock_api.device.create_access_code = AsyncMock(side_effect=mutate)
     mock_api.device.edit_access_code = AsyncMock(side_effect=mutate)
     data = {"device_id": device_id, "slot": 7}
@@ -149,6 +157,7 @@ async def test_service_changes_metadata_only_on_device_confirmation(
         assert co.discovered_access_code_count == 0
     else:
         assert co.get_tracked_code(7)["name"] == "New"
+        assert co.get_tracked_code(7)["enabled"] is (operation != "disable")
         assert co.discovered_access_code_count == 1
         assert response["discovery_status"] == "completed"
     mock_api.device.get_access_code_status.assert_not_awaited()
@@ -266,3 +275,37 @@ async def test_missing_token_does_not_update_metadata(
     assert result["status"] == "missing_token"
     assert co.get_tracked_code(7)["name"] == "Old"
     co.async_refresh_access_code_inventory.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"schedule_type": "weekly", "days_of_week": ["monday", "friday"]},
+        {
+            "schedule_type": "date_range",
+            "start_date": "2027-03-02",
+            "end_date": "2027-04-04",
+        },
+    ],
+)
+async def test_toggle_restores_schedule(hass, mock_api, fields):
+    device_id, co = await _setup_entry_with_device(hass, mock_api)
+    target = {"device_id": device_id, "slot": 7}
+    await hass.services.async_call(
+        DOMAIN,
+        "create_access_code",
+        {
+            **target,
+            **fields,
+            "name": "Guest",
+            "code": "1234",
+            "start_time": "09:30:00",
+            "end_time": "12:45:00",
+        },
+        blocking=True,
+    )
+    original = mock_api.device.create_access_code.call_args.args[3]
+    for action in ("disable_access_code", "enable_access_code"):
+        await hass.services.async_call(DOMAIN, action, target, blocking=True)
+        assert getattr(mock_api.device, action).call_args.args[3] == original
+    assert co.get_tracked_code(7)["enabled"] is True

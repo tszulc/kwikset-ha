@@ -1797,38 +1797,6 @@ class TestAccessCodeTracking:
         assert codes[5]["created_at"] is not None
         mock_store.async_save.assert_called()
 
-    async def test_update_access_code_enabled(
-        self,
-        hass: HomeAssistant,
-        mock_config_entry: MagicMock,
-    ) -> None:
-        """Test updating enabled status of a tracked code."""
-        api = MagicMock()
-        api.device = MagicMock()
-        api.device.get_device_info = AsyncMock(return_value=MOCK_DEVICE_INFO)
-        api.device.get_device_history = AsyncMock(return_value=MOCK_DEVICE_HISTORY)
-        mock_store = MagicMock()
-        mock_store.async_save = AsyncMock()
-
-        coordinator = KwiksetDeviceDataUpdateCoordinator(
-            hass=hass,
-            api_client=api,
-            device_id=MOCK_DEVICE_ID,
-            device_name=MOCK_DEVICE_NAME,
-            update_interval=30,
-            config_entry=mock_config_entry,
-            access_code_store=mock_store,
-            access_code_data={},
-        )
-
-        await coordinator.async_track_access_code(
-            slot=3, name="Cleaner", code="5678", schedule_type="weekly"
-        )
-        await coordinator.async_update_access_code_enabled(slot=3, enabled=False)
-
-        codes = coordinator.access_codes
-        assert codes[3]["enabled"] is False
-
     async def test_remove_access_code(
         self,
         hass: HomeAssistant,
