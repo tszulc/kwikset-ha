@@ -181,6 +181,9 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._last_history_events: list[dict[str, Any]] = []
         self._history_failure_count: int = 0
 
+        # Lock-assigned slots are unknown until the create reply arrives.
+        self.access_code_lock = asyncio.Lock()
+
         # Access code tracking
         self._access_code_store: Store | None = access_code_store
         self._access_code_store_data: dict[str, dict[str, Any]] = (

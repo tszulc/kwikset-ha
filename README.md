@@ -1020,6 +1020,9 @@ failure or timeout preserves existing metadata. An unconfirmed request may still
 have reached the lock: use discovery/the app before retrying. The integration
 does not automatically resubmit programming actions on a request failure.
 
+Programming actions run one at a time per lock, including the inventory refresh.
+Actions on different locks can run concurrently.
+
 Confirmed changes save the full schedule for later enable and disable calls.
 For older weekly or date-range codes, supply the full schedule once when
 toggling the code. Confirmed overrides replace the saved values.

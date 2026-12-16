@@ -309,3 +309,52 @@ async def test_toggle_restores_schedule(hass, mock_api, fields):
         await hass.services.async_call(DOMAIN, action, target, blocking=True)
         assert getattr(mock_api.device, action).call_args.args[3] == original
     assert co.get_tracked_code(7)["enabled"] is True
+
+
+async def test_delayed_disable_cannot_overwrite_later_edit(hass, mock_api):
+    device_id, co = await _setup_entry_with_device(
+        hass, mock_api, confirm_mutations=False
+    )
+    await co.async_track_access_code(
+        slot=7, code="1111", name="Old", schedule_type="all_day"
+    )
+    co.async_refresh_access_code_inventory = AsyncMock(return_value="completed")
+    submitted = asyncio.Event()
+    disable_id, edit_id = "disable", "edit"
+
+    async def disable(*args, **kwargs):
+        submitted.set()
+        return SimpleNamespace(token=disable_id)
+
+    async def edit(*args, **kwargs):
+        co.handle_realtime_event(_event(request_id=edit_id))
+        return SimpleNamespace(token=edit_id)
+
+    mock_api.device.disable_access_code.side_effect = disable
+    mock_api.device.edit_access_code.side_effect = edit
+    target = {"device_id": device_id, "slot": 7}
+    first = asyncio.create_task(
+        hass.services.async_call(DOMAIN, "disable_access_code", target, blocking=True)
+    )
+    await submitted.wait()
+    second = asyncio.create_task(
+        hass.services.async_call(
+            DOMAIN,
+            "edit_access_code",
+            {
+                **target,
+                "name": "New",
+                "code": "2222",
+                "schedule_type": "weekly",
+                "days_of_week": ["friday"],
+            },
+            blocking=True,
+        )
+    )
+    await asyncio.sleep(0)
+    co.handle_realtime_event(_event(request_id=disable_id))
+    await asyncio.gather(first, second)
+    tracked = co.get_tracked_code(7)
+    assert tracked["code"] == "2222"
+    assert tracked["schedule"]["days_of_week"] == ["friday"]
+    assert tracked["enabled"] is True

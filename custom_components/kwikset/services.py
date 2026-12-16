@@ -560,8 +560,22 @@ async def async_handle_program_access_code(
     hass: HomeAssistant, call: ServiceCall
 ) -> ServiceResponse:
     """Submit one complete code and save it only after device confirmation."""
+    coordinator = _resolve_coordinator(hass, call.data["device_id"])
+    async with coordinator.access_code_lock:
+        if _resolve_coordinator(hass, call.data["device_id"]) is not coordinator:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="device_not_found"
+            )
+        if call.service == SERVICE_DELETE_ACCESS_CODE:
+            return await _async_delete_code(coordinator, call.data["slot"])
+        return await _async_program_code(coordinator, call)
+
+
+async def _async_program_code(
+    coordinator: KwiksetDeviceDataUpdateCoordinator, call: ServiceCall
+) -> ServiceResponse:
+    """Read any stored fields only after preceding writes have finished."""
     data = dict(call.data)
-    coordinator = _resolve_coordinator(hass, data["device_id"])
     if call.service in (SERVICE_ENABLE_ACCESS_CODE, SERVICE_DISABLE_ACCESS_CODE):
         data = _resolve_stored_code_params(coordinator, data)
 
@@ -619,16 +633,10 @@ async def async_handle_program_access_code(
     return response
 
 
-async def async_handle_delete_access_code(
-    hass: HomeAssistant, call: ServiceCall
+async def _async_delete_code(
+    coordinator: KwiksetDeviceDataUpdateCoordinator, slot: int
 ) -> ServiceResponse:
-    """Handle delete_access_code service call."""
-    data = call.data
-    device_id = data["device_id"]
-    coordinator = _resolve_coordinator(hass, device_id)
-
-    slot = data["slot"]
-
+    """Remove local metadata only after confirmed deletion."""
     # The local count can omit app-created codes; let the cloud validate deletion.
     try:
         result = await coordinator.async_confirm_access_code_operation(
@@ -1443,7 +1451,7 @@ _SERVICE_HANDLERS: list[tuple[str, vol.Schema, Any, SupportsResponse]] = [
     (
         SERVICE_DELETE_ACCESS_CODE,
         SERVICE_DELETE_ACCESS_CODE_SCHEMA,
-        async_handle_delete_access_code,
+        async_handle_program_access_code,
         SupportsResponse.OPTIONAL,
     ),
     (
