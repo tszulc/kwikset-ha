@@ -520,8 +520,9 @@ class KwiksetHomeSensor(SensorEntity):
         self._attr_unique_id = f"{entry.data[CONF_HOME_ID]}_home_user_count"
 
     @property
-    def native_value(self) -> int:
-        return len(self._runtime.home_users)
+    def native_value(self) -> int | None:
+        users = self._runtime.home_users
+        return len(users) if users is not None else None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()

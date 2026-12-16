@@ -125,3 +125,26 @@ async def test_home_count_survives_first_lock_removal(
         await hass.async_block_till_done()
         assert hass.states.get(entity_id).state == str(users)
         assert registry.async_get(entity_id).device_id is None
+
+
+async def test_home_count_requires_successful_lookup(
+    hass, mock_api, mock_config_entry_not_setup
+):
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = []
+    mock_api.home_user.get_users.side_effect = [
+        TimeoutError(),
+        [],
+        [{}],
+        TimeoutError(),
+    ]
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "sensor", "kwikset", f"{MOCK_HOME_ID}_home_user_count"
+    )
+    assert hass.states.get(entity_id).state == "unknown"
+    for expected in ("0", "1", "1"):
+        await _async_update_devices(hass, entry)
+        await hass.async_block_till_done()
+        assert hass.states.get(entity_id).state == expected

@@ -88,7 +88,7 @@ class KwiksetRuntimeData:
     known_devices: set[str] = field(default_factory=set)
     cancel_device_discovery: Callable[[], None] | None = None
     websocket_subscribed: bool = False
-    home_users: list[dict[str, Any]] = field(default_factory=list)
+    home_users: list[dict[str, Any]] | None = None
     on_users_changed: Callable[[], None] | None = None
 
     @callback
@@ -510,7 +510,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: KwiksetConfigEntry) -> b
     )
 
     # Fetch home user list for sensor
-    home_users: list[dict[str, Any]] = []
+    home_users: list[dict[str, Any]] | None = None
     try:
         if client.home_user is not None:  # type: ignore[attr-defined]
             home_users = await client.home_user.get_users(entry.data[CONF_HOME_ID])  # type: ignore[attr-defined]
