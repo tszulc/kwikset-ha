@@ -53,6 +53,25 @@ def async_watch_devices(
         entry.async_on_unload(hass.bus.async_listen(f"{DOMAIN}_{change}", sync))
 
 
+@callback
+def async_when_firmware_known(
+    coordinator: KwiksetDeviceDataUpdateCoordinator,
+    add: Callable[[], None],
+) -> None:
+    """Wait for the first explicit availability flag, including false."""
+    if coordinator.firmware_update_available is not None:
+        add()
+        return
+
+    @callback
+    def check() -> None:
+        if coordinator.firmware_update_available is not None:
+            remove()
+            add()
+
+    remove = coordinator.async_add_listener(check)
+
+
 class KwiksetEntity(CoordinatorEntity["KwiksetDeviceDataUpdateCoordinator"]):
     """Base class for all Kwikset entities.
 

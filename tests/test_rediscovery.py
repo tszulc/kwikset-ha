@@ -7,6 +7,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.kwikset import _async_update_devices
 from custom_components.kwikset.const import WEBSOCKET_FALLBACK_POLL_INTERVAL
 
+from .conftest import MOCK_DEVICE_ID
 from .conftest import MOCK_DEVICE_ID_2
 from .conftest import MOCK_DEVICE_INFO
 from .conftest import MOCK_DEVICES
@@ -53,3 +54,21 @@ async def test_rediscovered_lock_rebinds_all_entities(
     assert entry.runtime_data.devices[MOCK_DEVICE_ID_2].update_interval == timedelta(
         seconds=WEBSOCKET_FALLBACK_POLL_INTERVAL
     )
+
+
+async def test_late_firmware_capability(hass, mock_api, mock_config_entry_not_setup):
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.return_value = dict(MOCK_DEVICE_INFO)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert not hass.states.async_entity_ids("update")
+    mock_api.device.get_device_info.return_value = {
+        **MOCK_DEVICE_INFO,
+        "firmwareupdateavailable": False,
+    }
+    for _ in range(2):
+        await entry.runtime_data.devices[MOCK_DEVICE_ID].async_refresh()
+        await hass.async_block_till_done()
+    assert len(hass.states.async_entity_ids("update")) == 1
+    assert len(hass.states.async_entity_ids("binary_sensor")) == 1

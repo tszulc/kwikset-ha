@@ -18,6 +18,7 @@ from .const import PARALLEL_UPDATES as _PARALLEL_UPDATES
 from .device import FirmwareUpdateStartUncertainError
 from .entity import KwiksetEntity
 from .entity import async_watch_devices
+from .entity import async_when_firmware_known
 
 if TYPE_CHECKING:
     from . import KwiksetConfigEntry
@@ -36,8 +37,10 @@ async def async_setup_entry(
 
     @callback
     def add(coordinator: KwiksetDeviceDataUpdateCoordinator) -> None:
-        if coordinator.firmware_update_available is not None:
-            async_add_entities([KwiksetFirmwareUpdate(coordinator)])
+        async_when_firmware_known(
+            coordinator,
+            lambda: async_add_entities([KwiksetFirmwareUpdate(coordinator)]),
+        )
 
     async_watch_devices(hass, entry, add)
 
