@@ -1,6 +1,7 @@
 """Token-correlated mutation confirmation and observed inventory are separate."""
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from unittest.mock import MagicMock
@@ -309,6 +310,15 @@ async def test_toggle_restores_schedule(hass, mock_api, fields):
         await hass.services.async_call(DOMAIN, action, target, blocking=True)
         assert getattr(mock_api.device, action).call_args.args[3] == original
     assert co.get_tracked_code(7)["enabled"] is True
+
+    # Change only the end time, then reuse the confirmed override by slot.
+    await hass.services.async_call(
+        DOMAIN, "disable_access_code", {**target, "end_time": "11:15:00"}, blocking=True
+    )
+    expected = replace(original, end_hour=11, end_minute=15)
+    assert mock_api.device.disable_access_code.call_args.args[3] == expected
+    await hass.services.async_call(DOMAIN, "enable_access_code", target, blocking=True)
+    assert mock_api.device.enable_access_code.call_args.args[3] == expected
 
 
 async def test_delayed_disable_cannot_overwrite_later_edit(hass, mock_api):
