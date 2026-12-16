@@ -928,7 +928,7 @@
             "message": "Device {device_id} is not currently loaded. The integration may need to be reloaded."
         },
         "invalid_schedule_params": {
-            "message": "Invalid schedule parameters. Date range schedules require start_date and end_date. Weekly schedules require days_of_week."
+            "message": "Invalid schedule parameters. Date range schedules require start_date and end_date. Weekly schedules require days_of_week. When restoring an older weekly or date range code, also provide start_time and end_time."
         },
         "access_code_not_tracked": {
             "message": "Access code at slot {slot} was not created through Home Assistant and no code was provided. Provide the code, name, and schedule_type fields to disable or enable codes not managed by HA."

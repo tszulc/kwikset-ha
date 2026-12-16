@@ -543,7 +543,17 @@ def _resolve_stored_code_params(
             data.get("schedule_type", tracked["schedule_type"])
             == tracked["schedule_type"]
         ):
-            params.update(vol.Schema(_SCHEDULE_FIELDS)(tracked.get("schedule", {})))
+            saved = tracked.get("schedule")
+            if (
+                saved is None
+                and tracked["schedule_type"]
+                in (SCHEDULE_TYPE_WEEKLY, SCHEDULE_TYPE_DATE_RANGE)
+                and not {"start_time", "end_time"}.issubset(data)
+            ):
+                raise HomeAssistantError(
+                    translation_domain=DOMAIN, translation_key="invalid_schedule_params"
+                )
+            params.update(vol.Schema(_SCHEDULE_FIELDS)(saved or {}))
     params.update(data)
     if not params.get("code"):
         raise HomeAssistantError(

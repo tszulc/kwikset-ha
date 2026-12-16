@@ -105,7 +105,7 @@ class AccessCodeEntry(TypedDict):
     name: str
     code: str
     schedule_type: str
-    schedule: NotRequired[dict[str, Any]]
+    schedule: NotRequired[dict[str, Any] | None]
     enabled: bool
     source: str
     created_at: str | None
@@ -1049,7 +1049,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
                 schedule_type=entry.get("schedule_type", "all_day"),
                 enabled=entry.get("enabled", True),
                 source=entry["source"],
-                schedule=entry.get("schedule", {}),
+                schedule=entry.get("schedule"),
                 created_at=entry.get("created_at"),
                 last_updated=entry.get("last_updated"),
             )
@@ -1077,7 +1077,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
             "name": name,
             "code": code,
             "schedule_type": schedule_type,
-            "schedule": schedule or {},
+            "schedule": schedule,
             "enabled": enabled,
             "source": "ha",
             "created_at": created_at,

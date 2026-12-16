@@ -358,3 +358,43 @@ async def test_delayed_disable_cannot_overwrite_later_edit(hass, mock_api):
     assert tracked["code"] == "2222"
     assert tracked["schedule"]["days_of_week"] == ["friday"]
     assert tracked["enabled"] is True
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"schedule_type": "weekly", "days_of_week": ["monday"]},
+        {
+            "schedule_type": "date_range",
+            "start_date": "2027-03-02",
+            "end_date": "2027-04-04",
+        },
+    ],
+)
+async def test_legacy_toggle_requires_explicit_hours(hass, mock_api, fields):
+    from homeassistant.exceptions import HomeAssistantError
+
+    device_id, co = await _setup_entry_with_device(hass, mock_api)
+    await co.async_track_access_code(
+        slot=7, name="Old", code="1111", schedule_type=fields["schedule_type"]
+    )
+    co._access_code_store_data[MOCK_DEVICE_ID]["7"].pop("schedule", None)
+    target = {"device_id": device_id, "slot": 7}
+    for partial in ({}, {"start_time": "09:00:00"}, {"end_time": "10:00:00"}):
+        with pytest.raises(HomeAssistantError):
+            await hass.services.async_call(
+                DOMAIN,
+                "disable_access_code",
+                {**target, **fields, **partial},
+                blocking=True,
+            )
+    mock_api.device.disable_access_code.assert_not_awaited()
+    await hass.services.async_call(
+        DOMAIN,
+        "disable_access_code",
+        {**target, **fields, "start_time": "09:00:00", "end_time": "10:00:00"},
+        blocking=True,
+    )
+    await hass.services.async_call(DOMAIN, "enable_access_code", target, blocking=True)
+    schedule = mock_api.device.enable_access_code.call_args.args[3]
+    assert (schedule.start_hour, schedule.end_hour) == (9, 10)

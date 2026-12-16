@@ -1030,8 +1030,8 @@ Programming actions run one at a time per lock, including the inventory refresh.
 Actions on different locks can run concurrently.
 
 Confirmed changes save the full schedule for later enable and disable calls.
-For older weekly or date-range codes, supply the full schedule once when
-toggling the code. Confirmed overrides replace the saved values.
+For older weekly or date-range codes, supply both `start_time` and `end_time`
+along with the weekdays or dates on the first toggle. Confirmed overrides replace the saved values.
 
 Confirmed actions refresh discovery and return a separate `discovery_status` of
 `completed`, `unconfirmed`, or `failed`. A discovery problem does not turn a

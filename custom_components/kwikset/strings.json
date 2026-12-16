@@ -931,7 +931,7 @@
             "message": "Device {device_id} is not currently loaded. The integration may need to be reloaded."
         },
         "invalid_schedule_params": {
-            "message": "Invalid schedule parameters. Date range schedules require start_date and end_date. Weekly schedules require days_of_week."
+            "message": "Invalid schedule parameters. Date range schedules require start_date and end_date. Weekly schedules require days_of_week. When restoring an older weekly or date range code, also provide start_time and end_time."
         },
         "cannot_delete_last_access_code": {
             "message": "Cannot delete the last access code. Each lock device must have at least one access code. Add another code before deleting this one."
