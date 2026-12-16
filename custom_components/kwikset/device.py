@@ -1119,11 +1119,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._device_reported_slots.pop(slot, None)
         self.async_update_listeners()
 
-    async def async_remove_all_access_codes(self) -> None:
-        """Remove all tracked access codes for this device."""
-        if self._access_code_store_data.pop(self.device_id, None) is not None:
-            await self._async_save_store()
-
     async def _async_save_store(self) -> None:
         """Persist access code metadata to disk."""
         if self._access_code_store is not None:
@@ -1837,16 +1832,6 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         LOGGER.debug(
             "Access-code delete submitted for %s slot %d", self.device_id, slot
         )
-        return result
-
-    async def delete_all_access_codes(self) -> dict[str, Any]:
-        """Delete all access codes from the device."""
-        assert self.api_client.device is not None
-        result = await self._api_call_with_retry(
-            self.api_client.device.delete_all_access_codes,  # type: ignore[attr-defined]
-            self.device_id,
-        )
-        LOGGER.debug("All access codes deleted from %s", self.device_id)
         return result
 
     def set_update_interval(self, interval: timedelta) -> None:

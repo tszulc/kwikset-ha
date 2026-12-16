@@ -296,7 +296,6 @@ def mock_api() -> Generator[MagicMock, None, None]:
                 return_value=MOCK_ACCESS_CODE_RESULT
             )
             api.device.delete_access_code = AsyncMock(return_value={"data": []})
-            api.device.delete_all_access_codes = AsyncMock(return_value={"data": []})
             api.device.get_access_code_status = AsyncMock(
                 return_value={"data": [{"status": "synced"}]}
             )
@@ -413,7 +412,6 @@ def mock_api_device() -> Generator[MagicMock, None, None]:
         api.device.disable_access_code = AsyncMock(return_value=MOCK_ACCESS_CODE_RESULT)
         api.device.enable_access_code = AsyncMock(return_value=MOCK_ACCESS_CODE_RESULT)
         api.device.delete_access_code = AsyncMock(return_value={"data": []})
-        api.device.delete_all_access_codes = AsyncMock(return_value={"data": []})
         api.device.get_access_code_status = AsyncMock(
             return_value={"data": [{"status": "synced"}]}
         )
@@ -498,7 +496,6 @@ def mock_coordinator() -> MagicMock:
     coordinator.disable_access_code = AsyncMock(return_value=MOCK_ACCESS_CODE_RESULT)
     coordinator.enable_access_code = AsyncMock(return_value=MOCK_ACCESS_CODE_RESULT)
     coordinator.delete_access_code = AsyncMock(return_value={"data": []})
-    coordinator.delete_all_access_codes = AsyncMock(return_value={"data": []})
     coordinator.get_tracked_code = MagicMock(return_value=None)
     coordinator.async_request_refresh = AsyncMock()
     coordinator.async_config_entry_first_refresh = AsyncMock()
@@ -555,7 +552,6 @@ def mock_coordinator_unlocked() -> MagicMock:
     coordinator.disable_access_code = AsyncMock(return_value=MOCK_ACCESS_CODE_RESULT)
     coordinator.enable_access_code = AsyncMock(return_value=MOCK_ACCESS_CODE_RESULT)
     coordinator.delete_access_code = AsyncMock(return_value={"data": []})
-    coordinator.delete_all_access_codes = AsyncMock(return_value={"data": []})
     coordinator.async_request_refresh = AsyncMock()
     coordinator.async_config_entry_first_refresh = AsyncMock()
 
