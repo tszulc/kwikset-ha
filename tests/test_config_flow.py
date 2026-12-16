@@ -307,14 +307,10 @@ class TestMFAFlow:
         mock_api_config_flow: MagicMock,
     ) -> None:
         """Test successful MFA verification."""
-        # First call triggers MFA, subsequent calls succeed
-        mock_api_config_flow.async_login.side_effect = [
-            MFAChallengeRequired(
-                mfa_type="SOFTWARE_TOKEN_MFA",
-                mfa_tokens={"session": "mock_session"},
-            ),
-            None,  # Second call succeeds after MFA
-        ]
+        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
+            mfa_type="SOFTWARE_TOKEN_MFA",
+            mfa_tokens={"session": "mock_session"},
+        )
 
         result = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
@@ -332,6 +328,7 @@ class TestMFAFlow:
         )
 
         # Should proceed to home selection
+        mock_api_config_flow.async_login.assert_awaited_once()
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "select_home"
 
@@ -456,13 +453,10 @@ class TestMFAFlow:
         mock_api_config_flow: MagicMock,
     ) -> None:
         """Test full CUSTOM_CHALLENGE flow: login -> delivery -> code request -> MFA submit."""
-        mock_api_config_flow.async_login.side_effect = [
-            MFAChallengeRequired(
-                mfa_type="CUSTOM_CHALLENGE",
-                mfa_tokens={"session": "initial_session"},
-            ),
-            None,  # Second call succeeds after MFA
-        ]
+        mock_api_config_flow.async_login.side_effect = MFAChallengeRequired(
+            mfa_type="CUSTOM_CHALLENGE",
+            mfa_tokens={"session": "initial_session"},
+        )
         mock_api_config_flow.async_request_custom_challenge_code.return_value = {
             "session": "updated_session",
         }
@@ -495,6 +489,7 @@ class TestMFAFlow:
         )
 
         # Should proceed to home selection
+        mock_api_config_flow.async_login.assert_awaited_once()
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "select_home"
 
