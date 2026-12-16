@@ -847,17 +847,18 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         """Return observed slots separately from saved HA programming metadata."""
         store = self._access_code_store_data.get(self.device_id, {})
         snapshot = store.get("__discovery")
+        codes = self.access_codes
         if snapshot is None:
             # Older versions persisted only confirmed device-sourced entries.
             return {
-                int(key): self.access_codes[int(key)]
+                int(key): codes[int(key)]
                 for key, value in store.items()
                 if key.isdecimal() and value.get("source") == "device"
             }
         observed: dict[int, AccessCodeEntry] = {}
         for key, name in snapshot["slots"].items():
             index = int(key)
-            entry = self.access_codes.get(index)
+            entry = codes.get(index)
             if entry is not None:
                 observed[index] = {**entry, "name": name, "code": ""}
         return observed
@@ -866,9 +867,10 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def discovered_access_code_count(self) -> int | None:
         """Return discovery-backed count, unknown until there is device evidence."""
         store = self._access_code_store_data.get(self.device_id, {})
-        if "__discovery" not in store and not self.discovered_access_codes:
+        observed = self.discovered_access_codes
+        if "__discovery" not in store and not observed:
             return None
-        return len(self.discovered_access_codes)
+        return len(observed)
 
     # -------------------------------------------------------------------------
     # Home User Properties
@@ -1645,6 +1647,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self, slots: list[dict[str, Any]]
     ) -> None:
         """Persist only confirmed device metadata, preserving HA-managed entries."""
+        if not any(slot["status"] in {"occupied", "unavailable"} for slot in slots):
+            return
         device_store = self._access_code_store_data.setdefault(self.device_id, {})
         previous = device_store.get("__discovery")
         observed = (
