@@ -461,6 +461,16 @@ class TestKwiksetLockOptimisticTimeout:
         assert not lock._attr_is_locking
         assert device.unlock_active is True
 
+        # Retrying the reversal needs a fresh timeout, even though the
+        # last confirmed state before the two commands was unlocked.
+        timer = lock._optimistic_timer
+        timer.cancelled.return_value = False
+        lock.hass.loop.call_later.return_value = MagicMock()
+        await lock.async_unlock()
+        timer.cancel.assert_called_once()
+        assert lock._optimistic_timer is not timer
+        assert device.unlock_active is True
+
     def test_coordinator_update_resets_optimistic_state_when_expected_state_reached(
         self, lock_module, mock_coordinator: MagicMock
     ) -> None:
