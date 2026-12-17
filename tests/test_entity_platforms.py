@@ -445,6 +445,22 @@ class TestKwiksetLockOptimisticTimeout:
         # Check timer was NOT scheduled
         mock_loop.call_later.assert_not_called()
 
+    async def test_unlock_reverses_pending_lock(
+        self, lock_module, mock_coordinator_unlocked: MagicMock
+    ) -> None:
+        """A late lock reply cannot end the newer unlock bypass."""
+        device = mock_coordinator_unlocked
+        lock = lock_module.KwiksetLock(device)
+        lock.hass = MagicMock()
+        lock.async_write_ha_state = MagicMock()
+        await lock.async_lock()
+        await lock.async_unlock()
+        device.status = "Locked"
+        lock._handle_coordinator_update()
+        assert lock._attr_is_unlocking
+        assert not lock._attr_is_locking
+        assert device.unlock_active is True
+
     def test_coordinator_update_resets_optimistic_state_when_expected_state_reached(
         self, lock_module, mock_coordinator: MagicMock
     ) -> None:

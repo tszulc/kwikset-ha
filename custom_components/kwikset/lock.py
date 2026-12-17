@@ -288,7 +288,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
 
         Silver tier: action_exceptions with translation_key for i18n.
         """
-        if not self._attr_is_locked:
+        if not self._attr_is_locked or self._attr_is_unlocking:
             self._reset_optimistic_state(write_state=False)
             self._attr_is_locking = True
             self.async_write_ha_state()
@@ -324,7 +324,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
 
         Silver tier: action_exceptions with translation_key for i18n.
         """
-        if self._attr_is_locked:
+        if self._attr_is_locked or self._attr_is_locking:
             # A retry must retire the previous timeout and confirmation hold.
             self._reset_optimistic_state(write_state=False)
             self._attr_is_unlocking = True
