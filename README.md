@@ -253,6 +253,14 @@ To enable: **Settings** → **Devices & Services** → **Kwikset** → Select yo
 
 ## ⚙️ Configuration
 
+### Door position debounce
+
+For a noisy door position sensor, open **Settings → Devices & services → Kwikset Smart Locks → Configure**. Choose a lock under **Configure door position debounce for a lock**, submit, then set a delay of **0–90 seconds**. Each lock defaults to **0** (off).
+
+When the deadbolt is locked, Home Assistant reports an opening only after the door stays open for the full delay. Closing cancels the timer immediately. Unlocking releases a pending opening immediately. Unlocked, jammed and unknown deadbolt states bypass the delay.
+
+> **Warning** A delay can hide a genuine forced opening if the door closes before the timer expires. The risk increases with longer delays, especially above 45 seconds.
+
 ### Initial Setup
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=kwikset)

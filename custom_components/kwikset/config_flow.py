@@ -50,6 +50,7 @@ from homeassistant.helpers.selector import SelectSelectorMode
 
 from .const import AUTH_CALL_TIMEOUT_SECONDS
 from .const import CONF_ACCESS_TOKEN
+from .const import CONF_DOOR_DEBOUNCE
 from .const import CONF_HOME_ID
 from .const import CONF_ID_TOKEN
 from .const import CONF_REFRESH_INTERVAL
@@ -612,33 +613,70 @@ class KwiksetFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class KwiksetOptionsFlow(config_entries.OptionsFlow):
-    """Handle options flow for Kwikset integration.
+    """Configure polling and an optional delay per door sensor."""
 
-    Allows configuration of:
-        - Refresh interval: How often to poll the Kwikset cloud (30-900 seconds)
-    """
+    _device_id: str
+    _options: dict[str, Any]
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Manage the options."""
+        """Choose a door sensor to configure, or only update polling."""
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            self._options = {**self.config_entry.options, **user_input}
+            if device_id := self._options.pop("door_lock", None):
+                self._device_id = device_id
+                return await self.async_step_debounce()
+            return self.async_create_entry(title="", data=self._options)
+
+        fields: dict[Any, Any] = {
+            vol.Optional(
+                CONF_REFRESH_INTERVAL,
+                default=self.config_entry.options.get(
+                    CONF_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL
+                ),
+            ): NumberSelector(
+                NumberSelectorConfig(
+                    mode=NumberSelectorMode.SLIDER,
+                    min=MIN_REFRESH_INTERVAL,
+                    max=MAX_REFRESH_INTERVAL,
+                    unit_of_measurement="seconds",
+                )
+            ),
+        }
+        runtime = getattr(self.config_entry, "runtime_data", None)
+        if runtime:
+            locks = {
+                key: f"{device.device_name} ({key})"
+                for key, device in runtime.devices.items()
+                if device.supports_door_sensor
+            }
+            if locks:
+                fields[vol.Optional("door_lock")] = vol.In(locks)
+        return self.async_show_form(step_id="init", data_schema=vol.Schema(fields))
+
+    async def async_step_debounce(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Save the selected lock independently of other locks."""
+        delays = dict(self.config_entry.options.get(CONF_DOOR_DEBOUNCE, {}))
+        if user_input is not None:
+            delays[self._device_id] = user_input["seconds"]
+            self._options[CONF_DOOR_DEBOUNCE] = delays
+            return self.async_create_entry(title="", data=self._options)
 
         return self.async_show_form(
-            step_id="init",
+            step_id="debounce",
             data_schema=vol.Schema(
                 {
-                    vol.Optional(
-                        CONF_REFRESH_INTERVAL,
-                        default=self.config_entry.options.get(
-                            CONF_REFRESH_INTERVAL, DEFAULT_REFRESH_INTERVAL
-                        ),
+                    vol.Required(
+                        "seconds", default=delays.get(self._device_id, 0)
                     ): NumberSelector(
                         NumberSelectorConfig(
                             mode=NumberSelectorMode.SLIDER,
-                            min=MIN_REFRESH_INTERVAL,
-                            max=MAX_REFRESH_INTERVAL,
+                            min=0,
+                            max=90,
+                            step=1,
                             unit_of_measurement="seconds",
                         )
                     ),

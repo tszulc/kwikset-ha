@@ -264,6 +264,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         self._optimistic_timer = None
         self._attr_is_locking = False
         self._attr_is_unlocking = False
+        self.coordinator.unlocking = False
         if write_state:
             self._update_lock_state()
             self.async_write_ha_state()
@@ -324,6 +325,8 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         if self._attr_is_locked:
             # Optimistically signal unlocking to state machine
             self._attr_is_unlocking = True
+            self.coordinator.unlocking = True
+            self.coordinator.async_update_listeners()
             self.async_write_ha_state()
             # The lock should acknowledge the command with a state update,
             # but guard against it with a timer in case update doesn't arrive.

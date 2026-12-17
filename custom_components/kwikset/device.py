@@ -192,6 +192,7 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._device_reported_slots: dict[int, AccessCodeSlotData] = {}
         self._first_refresh_done: bool = False
         self._preserve_door_status: bool = False
+        self.unlocking = False
         self._access_code_reply_listeners: set[Callable[[dict[str, Any]], None]] = set()
 
     # -------------------------------------------------------------------------

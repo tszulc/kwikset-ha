@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from unittest.mock import MagicMock
+from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
@@ -257,3 +258,90 @@ async def test_failed_discovery_retries_before_registering_sensor(
     await hass.async_block_till_done()
     assert MOCK_DEVICE_ID_2 in entry.runtime_data.devices
     assert len(hass.states.async_entity_ids("binary_sensor")) == 1
+
+
+async def test_locked_door_debounce(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    """Filter short openings without delaying closing or an unlock."""
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.return_value = {**DOOR_INFO, "doorstatus": "Locked"}
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID}_door_position"
+    )
+    assert entity_id
+    coordinator = entry.runtime_data.devices[MOCK_DEVICE_ID]
+    push = coordinator.handle_realtime_event
+
+    async def configure(seconds: int) -> None:
+        flow = hass.config_entries.options
+        first = await flow.async_init(entry.entry_id)
+        second = await flow.async_configure(
+            first["flow_id"], {"door_lock": MOCK_DEVICE_ID}
+        )
+        assert second["step_id"] == "debounce"
+        await flow.async_configure(second["flow_id"], {"seconds": seconds})
+        await hass.async_block_till_done()
+
+    push({"doorposition": "opened"})
+    assert hass.states.get(entity_id).state == "on"
+    push({"doorposition": "closed"})
+    await configure(90)
+    with patch("custom_components.kwikset.binary_sensor.async_call_later") as timer:
+        push({"doorposition": "opened"})
+        assert coordinator.door_open is True
+        assert hass.states.get(entity_id).state == "off"
+        push({"doorposition": "closed"})
+        timer.return_value.assert_called_once()
+        timer.reset_mock()
+        push({"doorposition": "opened"})
+        push({"doorposition": "opened"})
+        timer.assert_called_once()
+        assert timer.call_args.args[1] == 90
+        timer.call_args.args[2](None)
+        assert hass.states.get(entity_id).state == "on"
+        push({"doorposition": "closed"})
+        assert hass.states.get(entity_id).state == "off"
+        push({"doorposition": "opened"})
+        push({"doorstatus": "Unlocked"})
+        timer.return_value.assert_called_once()
+        assert hass.states.get(entity_id).state == "on"
+        await hass.async_block_till_done()
+        push({"doorstatus": "Locked", "doorposition": "closed"})
+        await hass.async_block_till_done()
+        push({"doorposition": "opened"})
+        await configure(0)
+        assert hass.states.get(entity_id).state == "on"
+
+
+async def test_debounce_is_per_lock(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    """A pending timer on one lock cannot delay another lock."""
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = list(MOCK_DEVICES)
+    mock_api.device.get_device_info.return_value = {**DOOR_INFO, "doorstatus": "Locked"}
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "door_debounce": {MOCK_DEVICE_ID: 60}}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    with patch("custom_components.kwikset.binary_sensor.async_call_later") as timer:
+        for key, expected in [(MOCK_DEVICE_ID, "off"), (MOCK_DEVICE_ID_2, "on")]:
+            device = entry.runtime_data.devices[key]
+            device.handle_realtime_event({"doorposition": "opened"})
+            entity_id = er.async_get(hass).async_get_entity_id(
+                "binary_sensor", DOMAIN, f"{key}_door_position"
+            )
+            assert entity_id
+            assert hass.states.get(entity_id).state == expected
+        timer.assert_called_once()
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        timer.return_value.assert_called_once()

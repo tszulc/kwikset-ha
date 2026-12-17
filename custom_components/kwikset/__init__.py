@@ -756,6 +756,9 @@ async def _async_options_updated(
     if not devices:
         return
 
+    for coordinator in devices.values():
+        coordinator.async_update_listeners()
+
     if entry.runtime_data.websocket_subscribed:
         _apply_websocket_poll_interval(entry)
         return
