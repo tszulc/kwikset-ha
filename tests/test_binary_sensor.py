@@ -308,6 +308,10 @@ async def test_locked_door_debounce(
         assert timer.call_args.args[1] == 90
         timer.call_args.args[2](None)
         assert hass.states.get(entity_id).state == "on"
+        coordinator.async_set_update_error(RuntimeError("Device offline"))
+        assert hass.states.get(entity_id).state == "unavailable"
+        coordinator.async_set_updated_data(coordinator.data)
+        assert hass.states.get(entity_id).state == "on"
         push({"doorposition": "closed"})
         assert hass.states.get(entity_id).state == "off"
         push({"doorposition": "opened"})

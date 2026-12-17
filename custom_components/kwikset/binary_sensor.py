@@ -106,7 +106,9 @@ class KwiksetDoorSensor(KwiksetEntity, BinarySensorEntity):
 
         if not self.available or coordinator.door_open is not True:
             self._cancel_pending()
-            self._reported_open = False
+            # Losing contact does not establish that a confirmed opening ended.
+            if self.available and coordinator.door_open is False:
+                self._reported_open = False
         elif (
             not delay
             or coordinator.unlock_active
