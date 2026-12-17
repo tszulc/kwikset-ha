@@ -109,7 +109,7 @@ class KwiksetDoorSensor(KwiksetEntity, BinarySensorEntity):
             self._reported_open = False
         elif (
             not delay
-            or coordinator.unlocking
+            or coordinator.unlock_active
             or (coordinator.status or "").lower() != "locked"
         ):
             self._cancel_pending()

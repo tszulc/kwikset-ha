@@ -165,6 +165,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
             self._reset_optimistic_state(write_state=False)
             self._update_lock_state()
             self._start_confirmation_hold()
+            self.coordinator.unlock_active = True
         elif self._attr_is_locking or self._attr_is_unlocking:
             # Optimistic active, not yet confirmed — skip lock state update.
             # is_locking/is_unlocking takes precedence in HA LockEntity state machine.
@@ -222,6 +223,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
     def _end_confirmation_hold(self) -> None:
         """End the confirmation hold and sync with coordinator state."""
         self._confirmation_hold_timer = None
+        self.coordinator.unlock_active = False
         self._update_lock_state()
         self.async_write_ha_state()
         LOGGER.debug(
@@ -236,6 +238,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         if timer and not timer.cancelled():
             timer.cancel()
         self._confirmation_hold_timer = None
+        self.coordinator.unlock_active = False
 
     @property
     def _is_confirmation_hold_active(self) -> bool:
@@ -264,7 +267,6 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         self._optimistic_timer = None
         self._attr_is_locking = False
         self._attr_is_unlocking = False
-        self.coordinator.unlocking = False
         if write_state:
             self._update_lock_state()
             self.async_write_ha_state()
@@ -325,7 +327,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         if self._attr_is_locked:
             # Optimistically signal unlocking to state machine
             self._attr_is_unlocking = True
-            self.coordinator.unlocking = True
+            self.coordinator.unlock_active = True
             self.coordinator.async_update_listeners()
             self.async_write_ha_state()
             # The lock should acknowledge the command with a state update,

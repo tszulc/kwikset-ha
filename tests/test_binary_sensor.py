@@ -391,3 +391,14 @@ async def test_unlock_command_releases_pending_opening(
     device.handle_realtime_event({"doorposition": "opened"})
     assert hass.states.get(door).state == "off"
     device.handle_realtime_event({"doorposition": "closed"})
+
+    with patch.object(device, "unlock"):
+        await hass.services.async_call(
+            "lock", "unlock", {"entity_id": lock}, blocking=True
+        )
+    device.handle_realtime_event({"doorstatus": "Unlocked"})
+    # A stale locked reply during the lock's confirmation hold must not
+    # suppress a new opening while HA still reports the deadbolt unlocked.
+    device.handle_realtime_event({"doorstatus": "Locked", "doorposition": "opened"})
+    assert hass.states.get(lock).state == "unlocked"
+    assert hass.states.get(door).state == "on"
