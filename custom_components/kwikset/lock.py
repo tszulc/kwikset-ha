@@ -329,7 +329,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
             self._reset_optimistic_state(write_state=False)
             self._attr_is_unlocking = True
             self.coordinator.unlock_active = True
-            self.coordinator.async_update_listeners()
+            self.coordinator.async_update_door_policy()
             self.async_write_ha_state()
             # The lock should acknowledge the command with a state update,
             # but guard against it with a timer in case update doesn't arrive.

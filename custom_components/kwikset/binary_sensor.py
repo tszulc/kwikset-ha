@@ -10,6 +10,7 @@ from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 
@@ -81,6 +82,13 @@ class KwiksetDoorSensor(KwiksetEntity, BinarySensorEntity):
         """Filter the initial reading too."""
         await super().async_added_to_hass()
         self.async_on_remove(self._cancel_pending)
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass,
+                self.coordinator.door_policy_signal,
+                self._handle_coordinator_update,
+            )
+        )
         self._update_position()
 
     @callback

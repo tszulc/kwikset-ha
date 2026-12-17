@@ -406,3 +406,16 @@ async def test_unlock_command_releases_pending_opening(
     device.handle_realtime_event({"doorstatus": "Locked", "doorposition": "opened"})
     assert hass.states.get(lock).state == "unlocked"
     assert hass.states.get(door).state == "on"
+
+    with patch.object(device, "lock"):
+        await hass.services.async_call(
+            "lock", "lock", {"entity_id": lock}, blocking=True
+        )
+    device.handle_realtime_event({"doorstatus": "Locked", "doorposition": "closed"})
+    device.handle_realtime_event({"doorstatus": "Unlocked"})
+    assert hass.states.get(lock).state == "locked"
+    with patch.object(device, "unlock"):
+        await hass.services.async_call(
+            "lock", "unlock", {"entity_id": lock}, blocking=True
+        )
+    assert hass.states.get(lock).state == "unlocking"
