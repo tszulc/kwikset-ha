@@ -165,6 +165,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
             self._reset_optimistic_state(write_state=False)
             self._update_lock_state()
             self._start_confirmation_hold()
+            self.coordinator.unlock_active = True
         elif self._attr_is_locking or self._attr_is_unlocking:
             # Optimistic active, not yet confirmed — skip lock state update.
             # is_locking/is_unlocking takes precedence in HA LockEntity state machine.
@@ -222,6 +223,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
     def _end_confirmation_hold(self) -> None:
         """End the confirmation hold and sync with coordinator state."""
         self._confirmation_hold_timer = None
+        self.coordinator.unlock_active = False
         self._update_lock_state()
         self.async_write_ha_state()
         LOGGER.debug(
@@ -236,6 +238,7 @@ class KwiksetLock(KwiksetEntity, LockEntity):
         if timer and not timer.cancelled():
             timer.cancel()
         self._confirmation_hold_timer = None
+        self.coordinator.unlock_active = False
 
     @property
     def _is_confirmation_hold_active(self) -> bool:
@@ -285,8 +288,8 @@ class KwiksetLock(KwiksetEntity, LockEntity):
 
         Silver tier: action_exceptions with translation_key for i18n.
         """
-        if not self._attr_is_locked:
-            # Optimistically signal locking to state machine
+        if not self._attr_is_locked or self._attr_is_locking or self._attr_is_unlocking:
+            self._reset_optimistic_state(write_state=False)
             self._attr_is_locking = True
             self.async_write_ha_state()
             # The lock should acknowledge the command with a state update,
@@ -321,9 +324,12 @@ class KwiksetLock(KwiksetEntity, LockEntity):
 
         Silver tier: action_exceptions with translation_key for i18n.
         """
-        if self._attr_is_locked:
-            # Optimistically signal unlocking to state machine
+        if self._attr_is_locked or self._attr_is_locking or self._attr_is_unlocking:
+            # A retry must retire the previous timeout and confirmation hold.
+            self._reset_optimistic_state(write_state=False)
             self._attr_is_unlocking = True
+            self.coordinator.unlock_active = True
+            self.coordinator.async_update_door_policy()
             self.async_write_ha_state()
             # The lock should acknowledge the command with a state update,
             # but guard against it with a timer in case update doesn't arrive.

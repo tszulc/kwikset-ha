@@ -50,6 +50,7 @@ from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
@@ -192,6 +193,8 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
         self._device_reported_slots: dict[int, AccessCodeSlotData] = {}
         self._first_refresh_done: bool = False
         self._preserve_door_status: bool = False
+        # Bypass door filtering through the unlock command and its confirmation hold.
+        self.unlock_active = False
         self._access_code_reply_listeners: set[Callable[[dict[str, Any]], None]] = set()
 
     # -------------------------------------------------------------------------
@@ -613,6 +616,16 @@ class KwiksetDeviceDataUpdateCoordinator(DataUpdateCoordinator[KwiksetDeviceData
     def manufacturer(self) -> str:
         """Return manufacturer (always Kwikset)."""
         return "Kwikset"
+
+    @property
+    def door_policy_signal(self) -> str:
+        """Signal door-only policy changes without replaying cached lock data."""
+        return f"kwikset_door_policy_{self.config_entry.entry_id}_{self.device_id}"
+
+    @callback
+    def async_update_door_policy(self) -> None:
+        """Ask the door sensor to reconsider the current reading."""
+        async_dispatcher_send(self.hass, self.door_policy_signal)
 
     @property
     def supports_door_sensor(self) -> bool:

@@ -779,10 +779,18 @@
                 "title": "Kwikset Options",
                 "description": "Configure Kwikset integration options.",
                 "data": {
-                    "refresh_interval": "Polling interval (seconds)"
+                    "refresh_interval": "Polling interval (seconds)",
+                    "door_lock": "Configure door position debounce for a lock"
                 },
                 "data_description": {
                     "refresh_interval": "How often to poll the Kwikset cloud for device status (30-900 seconds). Lower values provide faster updates but may increase API load and reduce battery life."
+                }
+            },
+            "debounce": {
+                "title": "Door position debounce",
+                "description": "Use this only for noisy door position sensors. While the deadbolt is locked, the door must stay open for the full delay. Closing and unlocking are reported immediately. Set 0 to disable (default).\n\n**Warning** A delay can hide a genuine forced opening if the door closes before the timer expires. The risk increases with longer delays, especially above 45 seconds.",
+                "data": {
+                    "seconds": "Delay (0–90 seconds)"
                 }
             }
         }

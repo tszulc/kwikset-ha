@@ -415,6 +415,15 @@ class TestKwiksetLockOptimisticTimeout:
         call_args = mock_loop.call_later.call_args
         assert call_args[0][0] == OPTIMISTIC_TIMEOUT_SECONDS
 
+        # Retrying before confirmation must not leave the old timeout armed.
+        first_timer = lock._optimistic_timer
+        first_timer.cancelled.return_value = False
+        mock_loop.call_later.return_value = MagicMock()
+        await lock.async_unlock()
+        first_timer.cancel.assert_called_once()
+        assert lock._optimistic_timer is not first_timer
+        assert mock_coordinator.unlock_active is True
+
     async def test_async_unlock_does_not_set_is_unlocking_when_already_unlocked(
         self, lock_module, mock_coordinator_unlocked: MagicMock
     ) -> None:
@@ -435,6 +444,49 @@ class TestKwiksetLockOptimisticTimeout:
 
         # Check timer was NOT scheduled
         mock_loop.call_later.assert_not_called()
+
+    async def test_lock_reverses_pending_unlock(
+        self, lock_module, mock_coordinator: MagicMock
+    ) -> None:
+        """Locking again must retire the unlock timer and door sensor bypass."""
+        lock = lock_module.KwiksetLock(mock_coordinator)
+        lock.hass = MagicMock()
+        lock.async_write_ha_state = MagicMock()
+        await lock.async_unlock()
+        timer = lock._optimistic_timer
+        timer.cancelled.return_value = False
+        lock.hass.loop.call_later.return_value = MagicMock()
+        await lock.async_lock()
+        timer.cancel.assert_called_once()
+        assert lock._attr_is_locking
+        assert not lock._attr_is_unlocking
+        assert mock_coordinator.unlock_active is False
+
+    async def test_unlock_reverses_pending_lock(
+        self, lock_module, mock_coordinator_unlocked: MagicMock
+    ) -> None:
+        """A late lock reply cannot end the newer unlock bypass."""
+        device = mock_coordinator_unlocked
+        lock = lock_module.KwiksetLock(device)
+        lock.hass = MagicMock()
+        lock.async_write_ha_state = MagicMock()
+        await lock.async_lock()
+        await lock.async_unlock()
+        device.status = "Locked"
+        lock._handle_coordinator_update()
+        assert lock._attr_is_unlocking
+        assert not lock._attr_is_locking
+        assert device.unlock_active is True
+
+        # Retrying the reversal needs a fresh timeout, even though the
+        # last confirmed state before the two commands was unlocked.
+        timer = lock._optimistic_timer
+        timer.cancelled.return_value = False
+        lock.hass.loop.call_later.return_value = MagicMock()
+        await lock.async_unlock()
+        timer.cancel.assert_called_once()
+        assert lock._optimistic_timer is not timer
+        assert device.unlock_active is True
 
     def test_coordinator_update_resets_optimistic_state_when_expected_state_reached(
         self, lock_module, mock_coordinator: MagicMock
@@ -1659,6 +1711,9 @@ class TestKwiksetLockConfirmationHold:
 
         # Confirmation hold timer should be started
         assert lock._confirmation_hold_timer is not None
+        assert mock_coordinator.unlock_active is True
+        lock._end_confirmation_hold()
+        assert mock_coordinator.unlock_active is False
 
     def test_confirmation_hold_prevents_stale_revert_after_lock(
         self, lock_module, mock_coordinator: MagicMock

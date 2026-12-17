@@ -35,6 +35,7 @@ CONF_STORED_PASSWORD: Final = "stored_password"
 DEFAULT_SAVE_PASSWORD: Final = False
 
 # Configuration keys stored in config_entry.options
+CONF_DOOR_DEBOUNCE: Final = "door_debounce"
 CONF_REFRESH_INTERVAL: Final = "refresh_interval"
 
 # Default polling interval in seconds (configurable 30-900s via options flow)

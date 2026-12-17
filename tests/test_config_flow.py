@@ -17,6 +17,8 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 from unittest.mock import patch
 
+import pytest
+import voluptuous as vol
 from aiokwikset.errors import MFAChallengeRequired
 from aiokwikset.errors import RequestError
 from aiokwikset.errors import UserNotConfirmed
@@ -30,6 +32,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.kwikset.config_flow import KwiksetFlowHandler
 from custom_components.kwikset.const import CONF_ACCESS_TOKEN
+from custom_components.kwikset.const import CONF_DOOR_DEBOUNCE
 from custom_components.kwikset.const import CONF_HOME_ID
 from custom_components.kwikset.const import CONF_ID_TOKEN
 from custom_components.kwikset.const import CONF_REFRESH_INTERVAL
@@ -756,6 +759,37 @@ class TestOptionsFlow:
 
         assert result["type"] == FlowResultType.FORM
         assert result["step_id"] == "init"
+
+    async def test_door_debounce_options(self, hass: HomeAssistant) -> None:
+        """Offer supported locks and preserve independent selections across saves."""
+        entry = MockConfigEntry(domain=DOMAIN, version=6)
+        entry.add_to_hass(hass)
+        entry.runtime_data = MagicMock()
+        entry.runtime_data.devices = {
+            key: MagicMock(device_name=key, supports_door_sensor=key != "garage")
+            for key in ("front", "back", "garage")
+        }
+        flow = hass.config_entries.options
+        for key, default, delay in (
+            ("front", 0, 45),
+            ("back", 0, 90),
+            ("front", 45, 0),
+        ):
+            first = await flow.async_init(entry.entry_id)
+            with pytest.raises(vol.Invalid):
+                first["data_schema"]({"door_lock": "garage"})
+            second = await flow.async_configure(first["flow_id"], {"door_lock": key})
+            schema = second["data_schema"]
+            assert schema({})["seconds"] == default
+            for seconds in (-1, 91):
+                with pytest.raises(vol.Invalid):
+                    schema({"seconds": seconds})
+            await flow.async_configure(second["flow_id"], {"seconds": delay})
+
+        first = await flow.async_init(entry.entry_id)
+        await flow.async_configure(first["flow_id"], {CONF_REFRESH_INTERVAL: 45})
+        assert entry.options[CONF_REFRESH_INTERVAL] == 45
+        assert entry.options[CONF_DOOR_DEBOUNCE] == {"front": 0, "back": 90}
 
     async def test_options_flow_saves_interval(
         self,
