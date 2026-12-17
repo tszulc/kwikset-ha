@@ -1711,6 +1711,9 @@ class TestKwiksetLockConfirmationHold:
 
         # Confirmation hold timer should be started
         assert lock._confirmation_hold_timer is not None
+        assert mock_coordinator.unlock_active is True
+        lock._end_confirmation_hold()
+        assert mock_coordinator.unlock_active is False
 
     def test_confirmation_hold_prevents_stale_revert_after_lock(
         self, lock_module, mock_coordinator: MagicMock
