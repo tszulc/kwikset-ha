@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -345,3 +346,46 @@ async def test_debounce_is_per_lock(
         timer.assert_called_once()
         assert await hass.config_entries.async_unload(entry.entry_id)
         timer.return_value.assert_called_once()
+
+
+async def test_unlock_command_releases_pending_opening(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    """Release before cloud confirmation and resume filtering after a failed command."""
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.return_value = {**DOOR_INFO, "doorstatus": "Locked"}
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "door_debounce": {MOCK_DEVICE_ID: 60}}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    door = registry.async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID}_door_position"
+    )
+    lock = registry.async_get_entity_id("lock", DOMAIN, f"{MOCK_DEVICE_ID}_lock")
+    assert door
+    assert lock
+    device = entry.runtime_data.devices[MOCK_DEVICE_ID]
+    device.handle_realtime_event({"doorposition": "opened"})
+    assert hass.states.get(door).state == "off"
+
+    async def reject_unlock() -> None:
+        assert hass.states.get(door).state == "on"
+        raise RuntimeError("Command rejected")
+
+    with (
+        patch.object(device, "unlock", reject_unlock),
+        pytest.raises(HomeAssistantError),
+    ):
+        await hass.services.async_call(
+            "lock", "unlock", {"entity_id": lock}, blocking=True
+        )
+    assert hass.states.get(door).state == "on"
+    device.handle_realtime_event({"doorposition": "closed"})
+    device.handle_realtime_event({"doorposition": "opened"})
+    assert hass.states.get(door).state == "off"
+    device.handle_realtime_event({"doorposition": "closed"})
