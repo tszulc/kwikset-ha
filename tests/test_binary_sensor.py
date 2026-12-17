@@ -261,7 +261,9 @@ async def test_failed_discovery_retries_before_registering_sensor(
     assert len(hass.states.async_entity_ids("binary_sensor")) == 1
 
 
+@pytest.mark.parametrize("status", ["Unlocked", "Unlocking", "Jammed", "Unknown"])
 async def test_locked_door_debounce(
+    status: str,
     hass: HomeAssistant,
     mock_api: MagicMock,
     mock_config_entry_not_setup: MockConfigEntry,
@@ -309,7 +311,7 @@ async def test_locked_door_debounce(
         push({"doorposition": "closed"})
         assert hass.states.get(entity_id).state == "off"
         push({"doorposition": "opened"})
-        push({"doorstatus": "Unlocked"})
+        push({"doorstatus": status})
         timer.return_value.assert_called_once()
         assert hass.states.get(entity_id).state == "on"
         await hass.async_block_till_done()
