@@ -415,6 +415,15 @@ class TestKwiksetLockOptimisticTimeout:
         call_args = mock_loop.call_later.call_args
         assert call_args[0][0] == OPTIMISTIC_TIMEOUT_SECONDS
 
+        # Retrying before confirmation must not leave the old timeout armed.
+        first_timer = lock._optimistic_timer
+        first_timer.cancelled.return_value = False
+        mock_loop.call_later.return_value = MagicMock()
+        await lock.async_unlock()
+        first_timer.cancel.assert_called_once()
+        assert lock._optimistic_timer is not first_timer
+        assert mock_coordinator.unlock_active is True
+
     async def test_async_unlock_does_not_set_is_unlocking_when_already_unlocked(
         self, lock_module, mock_coordinator_unlocked: MagicMock
     ) -> None:
