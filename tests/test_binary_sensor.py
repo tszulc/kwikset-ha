@@ -349,6 +349,12 @@ async def test_debounce_is_per_lock(
             )
             assert entity_id
             assert hass.states.get(entity_id).state == expected
+        first = entry.runtime_data.devices[MOCK_DEVICE_ID]
+        first.async_set_update_error(RuntimeError("Device offline"))
+        timer.return_value.assert_called_once()
+        timer.reset_mock()
+        first.async_set_updated_data(first.data)
+        assert timer.call_args.args[1] == 60
         timer.assert_called_once()
         assert await hass.config_entries.async_unload(entry.entry_id)
         timer.return_value.assert_called_once()
