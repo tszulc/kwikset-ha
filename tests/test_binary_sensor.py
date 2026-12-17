@@ -425,3 +425,76 @@ async def test_unlock_command_releases_pending_opening(
             "lock", "unlock", {"entity_id": lock}, blocking=True
         )
     assert hass.states.get(lock).state == "unlocking"
+
+
+async def test_door_debounce_startup_and_delay_change(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    """Apply the saved delay on startup and replace a pending timer on edits."""
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.return_value = {
+        **DOOR_INFO,
+        "doorstatus": "Locked",
+        "doorposition": "opened",
+    }
+
+    def set_delay(seconds: int) -> None:
+        hass.config_entries.async_update_entry(
+            entry, options={**entry.options, "door_debounce": {MOCK_DEVICE_ID: seconds}}
+        )
+
+    set_delay(60)
+    with patch("custom_components.kwikset.binary_sensor.async_call_later") as timer:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        timer.assert_called_once()
+        assert timer.call_args.args[1] == 60
+        cancel = timer.return_value
+        timer.reset_mock(return_value=True)
+        set_delay(90)
+        await hass.async_block_till_done()
+        cancel.assert_called_once()
+        timer.assert_called_once()
+        assert timer.call_args.args[1] == 90
+        entry.runtime_data.devices[MOCK_DEVICE_ID].handle_realtime_event(
+            {"doorposition": "closed"}
+        )
+
+
+async def test_unknown_position_interrupts_only_unconfirmed_openings(
+    hass: HomeAssistant,
+    mock_api: MagicMock,
+    mock_config_entry_not_setup: MockConfigEntry,
+) -> None:
+    """Unknown breaks continuity but cannot establish a confirmed door closed."""
+    entry = mock_config_entry_not_setup
+    mock_api.device.get_devices.return_value = MOCK_DEVICES[:1]
+    mock_api.device.get_device_info.return_value = {**DOOR_INFO, "doorstatus": "Locked"}
+    hass.config_entries.async_update_entry(
+        entry, options={**entry.options, "door_debounce": {MOCK_DEVICE_ID: 60}}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    door = er.async_get(hass).async_get_entity_id(
+        "binary_sensor", DOMAIN, f"{MOCK_DEVICE_ID}_door_position"
+    )
+    assert door
+    push = entry.runtime_data.devices[MOCK_DEVICE_ID].handle_realtime_event
+    with patch("custom_components.kwikset.binary_sensor.async_call_later") as timer:
+        push({"doorposition": "opened"})
+        push({"doorposition": "unknown"})
+        timer.return_value.assert_called_once()
+        assert hass.states.get(door).state == "unknown"
+        timer.reset_mock()
+        push({"doorposition": "opened"})
+        timer.assert_called_once()
+        assert hass.states.get(door).state == "off"
+        timer.call_args.args[2](None)
+        push({"doorposition": "unknown"})
+        assert hass.states.get(door).state == "unknown"
+        push({"doorposition": "opened"})
+        assert hass.states.get(door).state == "on"
+        timer.assert_called_once()
